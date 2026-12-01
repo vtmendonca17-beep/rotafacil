@@ -151,6 +151,19 @@ nav button.on{color:var(--pri)}
 .sug-it small{display:block;color:var(--mut);font-size:12px}
 .check{font-size:12px;margin:6px 0 0;min-height:16px}
 .check.ok{color:var(--pri)}.check.warn{color:var(--warn)}
+#prox{position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:calc(var(--hdr) + env(safe-area-inset-top) + 8px);z-index:1150;background:var(--card);border:3px solid var(--warn);border-radius:16px;padding:12px 14px;box-shadow:0 12px 32px #0007}
+#prox.at-house{border-color:var(--pri)}
+#prox .pt{font-size:13px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+#prox .pa{font-size:19px;font-weight:800;margin:4px 0 2px}
+#prox .pk{font-size:14px;color:var(--pktx);font-weight:700}
+#prox .grid2{margin-top:10px}
+.proxbar{display:flex;align-items:center;gap:10px}
+.proxbar .tx{flex:1;min-width:0;font-size:13px;color:var(--mut)}
+.proxbar .tx b{color:var(--tx);display:block;font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mut);flex:0 0 auto}
+.dot.on{background:var(--pri);box-shadow:0 0 0 4px color-mix(in srgb,var(--pri) 30%,transparent);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--pri) 0%,transparent)}}
+@media (prefers-reduced-motion:reduce){.dot.on{animation:none}}
 .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:3px;font-weight:700}
 </style>
 </head>
@@ -213,6 +226,7 @@ nav button.on{color:var(--pri)}
 
 <!-- ================= ROTA ================= -->
 <section id="t-route" class="tab">
+  <div class="card" id="proxCard"></div>
   <div id="nextCard"></div>
   <div class="card" id="regionTable"></div>
   <div id="regionList"></div>
@@ -263,6 +277,9 @@ nav button.on{color:var(--pri)}
     <label><input type="checkbox" id="roundTrip" style="width:auto;margin-right:6px">Voltar ao ponto de partida no fim</label>
     <label><input type="checkbox" id="useRoads" style="width:auto;margin-right:6px">Usar distância real pelas ruas (precisa de internet)</label>
     <label><input type="checkbox" id="learnGps" style="width:auto;margin-right:6px">Aprender a posição exata das casas pelo GPS ao marcar "Entregue" (fica só no celular)</label>
+    <label><input type="checkbox" id="proxVoice" style="width:auto;margin-right:6px">Falar em voz alta o aviso de "pacote aqui"</label>
+    <label for="proxDist">Distância do aviso de casa</label>
+    <select id="proxDist"><option value="25">25 m (bem perto)</option><option value="40">40 m (recomendado)</option><option value="70">70 m (avisa antes)</option></select>
     <div class="grid2">
       <div><label>Velocidade média (km/h)</label><input id="avgSpeed" type="text" inputmode="decimal"></div>
       <div><label>Minutos por parada</label><input id="minPerStop" type="text" inputmode="decimal" step="0.5"></div>
@@ -292,6 +309,7 @@ nav button.on{color:var(--pri)}
   <button data-tab="set"><span>⚙️</span>Ajustes</button>
 </nav>
 <div id="toast"></div>
+<div id="prox" hidden></div>
 <div id="sheetBg" data-act="sheet-close"><div id="sheet"></div></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -353,7 +371,7 @@ const pkTags = s => { const n = pkCount(s); return `<span class="tag" style="bac
    ========================================================= */
 const LS = 'rotafacil.v1', LSG = 'rotafacil.geo';
 const DEF = {vehicle: 'palio', kmPerL: 10, fuelPrice: 6.29, city: 'São Carlos, SP', start: null, startLabel: '', regions: 'auto',
-  roundTrip: false, useRoads: true, roadFactor: 1.35, avgSpeed: 25, minPerStop: 2, learnGps: true, theme: 'auto', payBase: 1.8, payBonus: 2, goalPct: 96};
+  roundTrip: false, useRoads: true, roadFactor: 1.35, avgSpeed: 25, minPerStop: 2, learnGps: true, theme: 'auto', proxVoice: true, proxDist: 40, payBase: 1.8, payBonus: 2, goalPct: 96};
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(LS));
@@ -1155,6 +1173,7 @@ const REASONS = {absent: 'Ninguém em casa', address: 'Endereço errado', refuse
 const whyTag = s => s.status === 'fail' ? `<span class="why">${esc(REASONS[s.reason] || 'Não entregue')}</span>`
   : (s.status === 'pending' && s.later) ? `<span class="why later">🔁 voltar depois${s.later > 1 ? ' (' + s.later + 'x)' : ''}</span>` : '';
 function renderRoute() {
+  renderProx();
   if (!S.route) {
     $('#nextCard').innerHTML = `<div class="card empty">Ainda não há rota.<br><br><button class="btn primary" data-act="optimize">⚡ Otimizar rota</button></div>`;
     $('#regionTable').style.display = 'none'; $('#regionList').innerHTML = ''; return;
@@ -1343,11 +1362,114 @@ mqLight.addEventListener?.('change', () => { if ((S.settings.theme || 'auto') ==
 function renderSettings() {
   const st = S.settings; applyTheme();
   ['kmPerL', 'fuelPrice', 'avgSpeed', 'minPerStop', 'payBase', 'payBonus', 'goalPct'].forEach(id => { if (document.activeElement !== $('#' + id)) $('#' + id).value = typeof st[id] === 'number' ? String(st[id]).replace('.', ',') : st[id]; });
-  $('#regions').value = String(st.regions); $('#roundTrip').checked = !!st.roundTrip; $('#useRoads').checked = !!st.useRoads; $('#learnGps').checked = st.learnGps !== false;
+  $('#regions').value = String(st.regions); $('#roundTrip').checked = !!st.roundTrip; $('#useRoads').checked = !!st.useRoads; $('#learnGps').checked = st.learnGps !== false; $('#proxVoice').checked = st.proxVoice !== false; $('#proxDist').value = String(st.proxDist || 40);
 }
 
 /* ---------------- Mapa ---------------- */
 let map, layer, meMarker, pickFor = null, showHist = false;
+
+/* =========================================================
+   AVISO DE PROXIMIDADE: com o app aberto, avisa quando você passa
+   perto de uma casa (ou numa rua) que ainda tem pacote
+   ========================================================= */
+const PX = {on: false, watch: null, here: null, acc: null, house: {}, street: {}, lastHouseAt: 0, audio: null, wake: null, me: null, hideT: null, log: []};
+function proxPending() { return S.stops.filter(s => s.status === 'pending' && s.lat != null); }
+function renderProx() {
+  const n = proxPending().length;
+  $('#proxCard').innerHTML = `<div class="proxbar"><span class="dot ${PX.on ? 'on' : ''}"></span>
+    <div class="tx"><b>Aviso de pacote por perto ${PX.on ? 'ligado' : 'desligado'}</b>${PX.on
+      ? (PX.here ? `GPS ok (±${Math.round(PX.acc)} m) · vigiando ${n} casa(s)` : 'Procurando o GPS…')
+      : 'Vibra, apita e fala quando você passa numa casa ou rua com pacote'}</div>
+    <button class="btn small ${PX.on ? 'bad' : 'primary'}" data-act="${PX.on ? 'prox-off' : 'prox-on'}">${PX.on ? 'Desligar' : 'Ligar'}</button></div>
+    ${PX.on ? '<p class="hint">Funciona com o RotaFácil aberto na tela (a tela fica ligada sozinha). Com o Waze, use a tela dividida ou a janela flutuante do celular.</p>' : ''}`;
+}
+async function proxStart() {
+  if (!navigator.geolocation) return toast('Este celular não tem GPS disponível');
+  try { PX.audio ||= new (window.AudioContext || window.webkitAudioContext)(); PX.audio.resume?.(); } catch (e) {}
+  try { if ('wakeLock' in navigator) PX.wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+  PX.on = true; S.settings.proxOn = true; save();
+  PX.watch = navigator.geolocation.watchPosition(proxPos, err => { if (err.code === 1) { toast('Permita a localização para o aviso funcionar'); proxStop(); } },
+    {enableHighAccuracy: true, maximumAge: 2000, timeout: 20000});
+  renderProx(); toast('📡 Aviso de pacote por perto ligado');
+}
+function proxStop() {
+  if (PX.watch != null) navigator.geolocation.clearWatch(PX.watch);
+  PX.watch = null; PX.on = false; S.settings.proxOn = false; save();
+  try { PX.wake?.release(); } catch (e) {} PX.wake = null;
+  renderProx();
+}
+document.addEventListener('visibilitychange', async () => { // tela voltou: religa a tela-sempre-ligada
+  if (document.visibilityState === 'visible' && PX.on) { try { PX.wake = await navigator.wakeLock?.request('screen'); } catch (e) {} }
+});
+function proxPos(p) {
+  const here = {lat: p.coords.latitude, lng: p.coords.longitude}, acc = p.coords.accuracy, now = Date.now();
+  PX.here = here; PX.acc = acc;
+  if (map) { if (!PX.me) PX.me = L.marker([here.lat, here.lng], {icon: L.divIcon({className: '', html: '<div class="me-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9]}), zIndexOffset: 1000}).addTo(map); else PX.me.setLatLng([here.lat, here.lng]); }
+  if ($('#t-route').classList.contains('active')) renderProx();
+  if (!(acc <= 45)) return; // GPS ruim: não avisa errado
+  const pend = proxPending(); if (!pend.length) return;
+  const R = +S.settings.proxDist || 40;
+  // 1) casa com pacote aqui perto
+  const near = pend.map(s => ({s, d: mts(here, s)})).filter(x => x.d <= R && !(PX.house[x.s.id] && now - PX.house[x.s.id] < 20 * 60000)).sort((a, b) => a.d - b.d);
+  if (near.length) { // todas as casas com pacote neste ponto (ex.: esquina com duas entregas)
+    near.forEach(x => PX.house[x.s.id] = now); PX.lastHouseAt = now;
+    proxAlert('house', near[0].s, near[0].d, near.map(x => x.s)); return;
+  }
+  // 2) rua com pacote (você entrou numa rua que tem entrega)
+  if (now - PX.lastHouseAt < 20000) return;
+  const byStreet = new Map();
+  for (const s of pend) { const k = nkey(s.street || streetText(s.raw)); if (!byStreet.has(k)) byStreet.set(k, []); byStreet.get(k).push(s); }
+  for (const [k, list] of byStreet) {
+    if (PX.street[k] && now - PX.street[k] < 15 * 60000) continue;
+    const chains = localChains(list[0].street || streetText(list[0].raw));
+    let on = false;
+    if (chains?.length) on = chains.some(c => projectOn(c, here).d <= 15);
+    else on = list.some(s => mts(here, s) <= 120); // rua fora do mapa embutido: usa as casas
+    if (on) { PX.street[k] = now; proxAlert('street', list[0], 0, list); return; }
+  }
+}
+function beep() {
+  try {
+    const a = PX.audio; if (!a) return; const t = a.currentTime;
+    [0, 0.22].forEach(dt => { const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, t + dt); g.gain.exponentialRampToValueAtTime(0.35, t + dt + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 0.18);
+      o.connect(g).connect(a.destination); o.start(t + dt); o.stop(t + dt + 0.2); });
+  } catch (e) {}
+}
+function say(txt) {
+  try { if (S.settings.proxVoice === false || !window.speechSynthesis) return; speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(txt); u.lang = 'pt-BR'; u.rate = 1.05; speechSynthesis.speak(u); } catch (e) {}
+}
+function proxAlert(kind, s, dist, list) {
+  const box = $('#prox'), n = pkCount(s);
+  PX.log.push({kind, id: s.id, at: Date.now(), raw: s.raw, list: list?.map(x => x.raw)});
+  navigator.vibrate?.(kind === 'house' ? [250, 120, 250, 120, 250] : [200, 100, 200]);
+  beep();
+  if (kind === 'house' && list.length > 1) {
+    const tot = list.reduce((a, x) => a + pkCount(x), 0);
+    box.className = 'at-house';
+    box.innerHTML = `<div class="pt">📦 ${list.length} casas com pacote aqui · ${tot} pct</div>
+      ${list.map(x => `<div class="row" style="margin-top:8px"><div style="min-width:0"><div class="pa" style="font-size:16px;margin:0">${esc(x.raw)}</div><div class="pk">${pkCount(x) > 1 ? `⚠️ ${pkCount(x)} PACOTES` : '1 pacote'}${x.order ? ` · parada ${x.order}` : ''}</div></div>
+        <button class="btn small primary" style="flex:0 0 auto" data-act="prox-done" data-id="${x.id}">✅ Entregue</button></div>`).join('')}
+      <button class="btn block" style="margin-top:10px" data-act="prox-close">Fechar</button>`;
+    say(`Atenção, ${list.length} casas com pacote aqui. ${list.map(x => x.raw.replace(/,/g, ' ')).join('. ')}.`);
+  } else if (kind === 'house') {
+    box.className = 'at-house';
+    box.innerHTML = `<div class="pt">📦 Pacote aqui · ${Math.round(dist)} m${s.order ? ` · parada ${s.order}` : ''}${s.region != null ? ` · região ${LET[s.region]}` : ''}</div>
+      <div class="pa">${esc(s.raw)}</div><div class="pk">${n > 1 ? `⚠️ ${n} PACOTES nesta casa` : '1 pacote'}</div>
+      <div class="grid2"><button class="btn primary" data-act="prox-done" data-id="${s.id}">✅ Entregar agora</button><button class="btn" data-act="prox-close">Fechar</button></div>`;
+    say(`Pacote aqui. ${s.raw.replace(/,/g, ' ')}. ${n > 1 ? n + ' pacotes' : 'um pacote'}.`);
+  } else {
+    const tot = list.reduce((a, x) => a + pkCount(x), 0), nums = list.map(x => x.number).filter(x => x && x !== 's/n').slice(0, 6);
+    box.className = '';
+    box.innerHTML = `<div class="pt">🛣️ Rua com entrega</div><div class="pa">${esc(s.street || streetText(s.raw))}</div>
+      <div class="pk">${tot} pacote${tot > 1 ? 's' : ''} em ${list.length} casa${list.length > 1 ? 's' : ''}${nums.length ? ` · nº ${nums.join(', ')}` : ''}</div>
+      <div class="grid2"><button class="btn" data-act="prox-map" data-id="${s.id}">🗺️ Ver no mapa</button><button class="btn" data-act="prox-close">Fechar</button></div>`;
+    say(`Atenção. ${s.street || ''} tem ${tot} ${tot > 1 ? 'pacotes' : 'pacote'}${nums.length ? ', números ' + nums.join(', ') : ''}.`);
+  }
+  box.hidden = false; clearTimeout(PX.hideT); PX.hideT = setTimeout(() => { box.hidden = true; }, 30000);
+}
+
 function initMap() {
   if (map || !window.L) return;
   map = L.map('map', {zoomControl: true}).setView(S.settings.start ? [S.settings.start.lat, S.settings.start.lng] : [SC.lat, SC.lng], 13);
@@ -1624,6 +1746,12 @@ document.addEventListener('click', async e => {
     case 'demo': demo(); break;
     case 'theme-toggle': S.settings.theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; save(); applyTheme(); break;
     case 'theme-set': S.settings.theme = t.dataset.theme; save(); applyTheme(); break;
+    case 'prox-on': proxStart(); break;
+    case 'prox-off': proxStop(); toast('Aviso de pacote por perto desligado'); break;
+    case 'prox-close': $('#prox').hidden = true; break;
+    case 'prox-done': { const rows = document.querySelectorAll('#prox [data-act=prox-done]'); setStatus(id, 'done');
+      if (rows.length > 1) { t.textContent = '✓ Feito'; t.disabled = true; t.classList.remove('primary'); if ([...rows].every(b => b.disabled)) $('#prox').hidden = true; } else $('#prox').hidden = true; } break;
+    case 'prox-map': $('#prox').hidden = true; if (s) { showTab('map'); setTimeout(() => map?.setView([s.lat, s.lng], 17), 150); } break;
     case 'clear-stops': if (confirm('Apagar todas as paradas de hoje?')) { S.stops = []; S.route = null; saveNow(); renderAll(); } break;
     case 'clear-all': if (confirm('Apagar TUDO, inclusive histórico e ajustes?')) { [LS, LSG, LSA, 'rotafacil.ruas', 'rotafacil.geom'].forEach(k => localStorage.removeItem(k)); location.reload(); } break;
   }
@@ -1635,8 +1763,11 @@ $('#regions').addEventListener('change', e => { S.settings.regions = e.target.va
 $('#roundTrip').addEventListener('change', e => { S.settings.roundTrip = e.target.checked; save(); });
 $('#useRoads').addEventListener('change', e => { S.settings.useRoads = e.target.checked; save(); });
 $('#learnGps').addEventListener('change', e => { S.settings.learnGps = e.target.checked; save(); });
+$('#proxVoice').addEventListener('change', e => { S.settings.proxVoice = e.target.checked; save(); });
+$('#proxDist').addEventListener('change', e => { S.settings.proxDist = +e.target.value; save(); });
 
 renderAll();
+if (S.settings.proxOn) proxStart();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
