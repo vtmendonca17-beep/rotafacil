@@ -1194,8 +1194,10 @@ async function optimize() {
     const routeIds = [...visited.map(v => v.id), ...seq.map(x => list[x - off].id)];
     S.route = {at: Date.now(), km, src, start, regions: new Set(routeIds.map(id => S.stops.find(x => x.id === id)?.region)).size, ids: routeIds, geom: null, roadKm: null};
     saveNow(); renderAll();
-    toast(`Rota pronta: ${n} parada(s)${visited.length ? ` (+${visited.length} já feitas)` : ''} · ${fmt(km)} km${semLocal ? ` · ⚠️ ${semLocal} sem local ficaram fora` : ''}${src !== 'ruas' ? ' · km estimado (sinal fraco)' : ''}`, 5000);
+    const avisos = [semLocal ? `⚠️ ${semLocal} endereço(s) sem local ficaram fora da rota` : '', src !== 'ruas' ? '📶 km estimado (sinal fraco)' : ''].filter(Boolean).join(' · ');
+    if (NV.on) toast(`Rota refeita: ${n} parada(s) · ${fmt(km)} km${avisos ? ' · ' + avisos : ''}`, 4000);
     showTab('route');
+    if (!NV.on) openStartSheet(avisos); else navNext(); // navegando: segue pela rota nova
 
     // desenho da rota pelas ruas (em segundo plano)
     if (S.settings.useRoads) {
@@ -1309,7 +1311,7 @@ function renderRoute() {
         <button class="btn primary" data-act="done" data-id="${nx.id}">✅ Entregue</button>
         <button class="btn bad" data-act="fail" data-id="${nx.id}">❌ Não entregue</button>
       </div>
-      <button class="btn blue block" style="margin-top:8px;font-size:17px;min-height:54px" data-act="nav-start" data-id="${nx.id}">🧭 Navegar pelo RotaFácil</button>
+      <button class="btn blue block" style="margin-top:8px;font-size:17px;min-height:54px" data-act="nav-start" data-id="${nx.id}">${S.stops.some(s => s.status !== 'pending') ? '▶️ Continuar rota' : '▶️ Iniciar rota'} <small style="font-weight:500;opacity:.85">· abre o mapa</small></button>
       <div class="grid2" style="margin-top:8px">
         <a class="btn" href="${wazeUrl(nx)}" target="_blank" rel="noopener">Waze</a>
         <a class="btn" href="${gmapsUrl(nx)}" target="_blank" rel="noopener">🗺️ Google Maps</a>
@@ -1988,6 +1990,25 @@ function navNext() { // depois de entregar (ou adiar/falhar) a parada atual, seg
   navGo().then(() => { const n = pkCount(nx); navSay(`Próxima parada: ${nx.raw.replace(/,/g, '')}, ${n > 1 ? n + ' pacotes' : 'um pacote'}${NV.route ? `, ${sayD(NV.total)}. ${stepText(NV.route.steps[0])}` : ''}.`); });
 }
 
+/* ---------------- Rota pronta: iniciar ---------------- */
+function estMinutes() { // tempo que falta: aprendido dos seus dias, ou estimado pelos km
+  const rest = S.stops.filter(s => s.status === 'pending').length, learned = S.freq?.minPerStop;
+  return learned ? rest * learned : planKm() / Math.max(5, +S.settings.avgSpeed || 25) * 60 + rest * (+S.settings.minPerStop || 2);
+}
+function openStartSheet(avisos = '') {
+  const nx = nextStop(); if (!nx) return;
+  const pend = pendingOrdered(), pk = pend.reduce((a, s) => a + pkCount(s), 0), mins = Math.round(estMinutes()), n = pkCount(nx);
+  const started = S.stops.some(s => s.status !== 'pending');
+  $('#sheet').innerHTML = `<h3>✅ Rota pronta</h3>
+    <div class="grid3" style="margin:10px 0"><div class="stat"><b>${pend.length}</b><small>paradas</small></div><div class="stat"><b>${pk}</b><small>pacotes</small></div><div class="stat"><b>${fmt(planKm())}</b><small>km</small></div></div>
+    ${avisos ? `<div class="hint" style="margin:0 0 6px;color:var(--warn)">${esc(avisos)}</div>` : ''}<div class="hint" style="margin:0 0 4px">⏱ cerca de ${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')} · ⛽ ${brl(fuel(planKm()).R)} de gasolina</div>
+    <div class="item" style="margin-top:8px"><span class="reg" style="background:${RCOL[(nx.region ?? 0) % 8]}">${LET[nx.region ?? 0]}</span>
+      <div class="tx"><div class="sub">${started ? 'Próxima parada' : 'Primeira parada'}</div><div><b>${esc(nx.raw)}</b></div><div class="sub" style="color:var(--pktx)">${n > 1 ? `⚠️ ${n} pacotes` : '1 pacote'}</div></div></div>
+    <button class="btn primary block" style="margin-top:12px;font-size:18px;min-height:58px" data-act="nav-start" data-id="${nx.id}">▶️ ${started ? 'Continuar rota' : 'Iniciar rota'}</button>
+    <button class="btn block" style="margin-top:8px" data-act="sheet-close">Ver a lista primeiro</button>`;
+  $('#sheetBg').classList.add('show');
+}
+
 /* ---------------- Menu "Não entregue" ---------------- */
 function closeSheet() { $('#sheetBg').classList.remove('show'); }
 function openFail(id) {
@@ -2140,7 +2161,7 @@ document.addEventListener('click', async e => {
     case 'backup-out': backupOut(); break;
     case 'update-app': saveNow(); location.reload(); break;
     case 'backup-in': $('#backupFile').click(); break;
-    case 'nav-start': navStart(id); break;
+    case 'nav-start': closeSheet(); navStart(id); break;
     case 'nav-stop': navStop(); break;
     case 'nav-done': setStatus(id, 'done'); break;
     case 'nav-mute': NV.mute = !NV.mute; if (NV.mute) try { speechSynthesis.cancel(); } catch (e) {} navPanel(); break;
