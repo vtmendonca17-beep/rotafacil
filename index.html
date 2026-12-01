@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b1220">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>RotaFácil – Otimizador de Entregas</title>
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 (function () { // tema antes de desenhar a tela: sem piscar
-  var t = 'auto'; try { t = (JSON.parse(localStorage.getItem('rotafacil.v1')) || {}).settings.theme || 'auto'; } catch (e) {}
+  var t = 'dark'; try { var st = (JSON.parse(localStorage.getItem('rotafacil.v1')) || {}).settings || {}; t = st.layoutV2 ? (st.theme || 'dark') : 'dark'; } catch (e) {}
   var r = t === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : t;
   document.documentElement.dataset.theme = r;
 })();
@@ -19,40 +19,43 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <style>
-/* Tema escuro (padrão) e claro: todas as cores saem destes tokens */
+/* Base preta e neutra. Cor só com significado: verde = entregue, vermelho = não entregue, âmbar = atenção */
 :root{
-  --bg:#0b1220; --card:#131c2e; --card2:#1a2540; --line:#263252; --tx:#e5e9f2; --mut:#93a0bb;
-  --pri:#22c55e; --pri2:#16a34a; --blue:#3b82f6; --warn:#f59e0b; --bad:#ef4444;
-  --navbg:#0e1626; --next1:#14301f; --next2:#131c2e; --pktx:#fde68a; --badtx:#fca5a5;
-  --whybg:#7f1d1d; --whytx:#fecaca; --laterbg:#78350f; --latertx:#fde68a; --dash:#26325288;
-  --toastbg:#f8fafc; --toasttx:#0b1220; --tiles:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7);
-  --r:14px; --nav:64px; --hdr:56px; color-scheme:dark;
+  --bg:#000; --card:#0d0d0d; --card2:#171717; --line:#242424; --tx:#f2f2f2; --mut:#8a8a8a;
+  --btnbg:#f2f2f2; --btntx:#000;
+  --pri:#2ea043; --pri2:#238636; --ok:#2ea043; --oktx:#fff; --blue:#e6e6e6; --warn:#d29922; --bad:#e5534b;
+  --navbg:#000; --next1:#0d0d0d; --next2:#0d0d0d; --pktx:#d29922; --badtx:#ff7b72;
+  --whybg:#2b1212; --whytx:#ff9a92; --laterbg:#2a2110; --latertx:#e3b341; --dash:#242424;
+  --toastbg:#f2f2f2; --toasttx:#000; --tiles:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.35);
+  --r:12px; --nav:62px; --hdr:56px; color-scheme:dark;
 }
 :root[data-theme="light"]{
-  --bg:#eef1f6; --card:#ffffff; --card2:#f1f4f9; --line:#d3dae6; --tx:#121826; --mut:#586174;
-  --pri:#16a34a; --pri2:#15803d; --blue:#2563eb; --warn:#d97706; --bad:#dc2626;
-  --navbg:#ffffff; --next1:#e3f6ea; --next2:#ffffff; --pktx:#92400e; --badtx:#b91c1c;
-  --whybg:#fee2e2; --whytx:#991b1b; --laterbg:#fef3c7; --latertx:#92400e; --dash:#d3dae6;
-  --toastbg:#121826; --toasttx:#ffffff; --tiles:none; color-scheme:light;
+  --bg:#f5f5f5; --card:#fff; --card2:#f0f0f0; --line:#e0e0e0; --tx:#0a0a0a; --mut:#6b6b6b;
+  --btnbg:#0a0a0a; --btntx:#fff;
+  --pri:#1a7f37; --pri2:#116329; --ok:#1a7f37; --oktx:#fff; --blue:#0a0a0a; --warn:#9a6700; --bad:#cf222e;
+  --navbg:#fff; --next1:#fff; --next2:#fff; --pktx:#9a6700; --badtx:#cf222e;
+  --whybg:#ffebe9; --whytx:#a40e26; --laterbg:#fff8c5; --latertx:#7d4e00; --dash:#e0e0e0;
+  --toastbg:#0a0a0a; --toasttx:#fff; --tiles:grayscale(.35); color-scheme:light;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 header{position:fixed;top:0;left:0;right:0;z-index:1100;height:calc(var(--hdr) + env(safe-area-inset-top));box-sizing:border-box;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
-header img{width:30px;height:30px}
-header h1{font-size:17px;margin:0;flex:1}
+header img{width:26px;height:26px}
+header h1{font-size:17px;margin:0;flex:1;font-weight:700;letter-spacing:-.01em}
 header .kpi{font-size:12px;color:var(--mut);text-align:right;line-height:1.2}
 header .kpi b{color:var(--tx);font-size:14px}
 main{padding:calc(var(--hdr) + env(safe-area-inset-top) + 12px) 12px calc(var(--nav) + 20px + env(safe-area-inset-bottom))}
 .tab{display:none}.tab.active{display:block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
-.card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.card h2{font-size:15px;font-weight:600;margin:0 0 10px;display:flex;align-items:center;gap:8px}
 input,select,textarea{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:12px;font:inherit;font-size:16px}
 textarea{resize:vertical}
 label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .btn,button{font:inherit;cursor:pointer}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--card2);color:var(--tx);border-radius:12px;padding:12px 14px;font-weight:600;min-height:46px}
-.btn.primary{background:var(--pri);border-color:var(--pri);color:#04210f}
-.btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary{background:var(--btnbg);border-color:var(--btnbg);color:var(--btntx)}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:var(--oktx)}
+.btn.blue{background:var(--btnbg);border-color:var(--btnbg);color:var(--btntx)}
 .btn.bad{background:transparent;border-color:var(--bad);color:var(--badtx)}
 .btn.small{min-height:36px;padding:6px 10px;font-size:13px;border-radius:10px}
 .btn.block{width:100%}
@@ -66,7 +69,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .stepper span{min-width:44px;text-align:center;font-weight:700;font-size:18px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .chip{border:1px solid var(--line);background:var(--card2);color:var(--tx);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600}
-.chip.on{outline:2px solid var(--pri);border-color:transparent}
+.chip.on{background:var(--btnbg);color:var(--btntx);border-color:var(--btnbg)}
 .hint{font-size:12px;color:var(--mut);margin:8px 0 0}
 details summary{cursor:pointer;color:var(--mut);margin-top:12px}
 .stat{background:var(--card2);border-radius:12px;padding:10px;text-align:center}
@@ -92,16 +95,17 @@ details summary{cursor:pointer;color:var(--mut);margin-top:12px}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:1100;display:flex;background:var(--navbg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;height:var(--nav);background:none;border:0;color:var(--mut);font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 nav button span{font-size:21px;line-height:1}
-nav button.on{color:var(--pri)}
+nav button.on{color:var(--tx)}
+nav button svg{display:block}
 #map{height:calc(100vh - 250px);height:calc(100dvh - 250px);border-radius:var(--r);border:1px solid var(--line)}
 .pin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px #0008}
 .pin i{transform:rotate(45deg);font-style:normal;color:#fff;font-weight:800;font-size:11px}
 .pin.done{background:#64748b!important}
 .pin-b{position:absolute;top:-8px;right:-10px;background:var(--warn);color:#2a1800;border-radius:999px;font-size:10px;font-weight:900;padding:1px 5px;border:1.5px solid #fff}
 .me-dot{width:18px;height:18px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 0 0 6px #3b82f655}
-.start-pin{width:26px;height:26px;border-radius:7px;background:#111;border:2px solid #fff;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px}
+.start-pin{width:24px;height:24px;border-radius:6px;background:#000;border:2px solid #fff;color:#fff;font:700 12px system-ui;display:flex;align-items:center;justify-content:center;font-size:14px}
 .legend{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
-.next{border:2px solid var(--pri);background:linear-gradient(180deg,var(--next1),var(--next2))}
+.next{border:1px solid var(--tx);background:var(--card)}
 .next .addr{font-size:18px;font-weight:700;margin:6px 0}
 .next .pk{font-size:14px;color:var(--pktx)}
 .reg-sec{border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px;overflow:hidden;background:var(--card)}
@@ -125,8 +129,7 @@ nav button.on{color:var(--pri)}
 #sheetBg.show{display:flex}
 #sheet{width:100%;background:var(--card);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
 #sheet h3{margin:0 0 4px;font-size:16px}
-#sheet .opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:14px;margin-top:8px;font:inherit;font-weight:600}
-#sheet .opt span{font-size:22px}
+#sheet .opt{display:flex;align-items:center;gap:12px;min-height:56px;width:100%;text-align:left;background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:14px;margin-top:8px;font:inherit;font-weight:600}
 #sheet .opt small{display:block;font-weight:400;color:var(--mut);font-size:12px}
 .why{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;font-weight:700;background:var(--whybg);color:var(--whytx);margin-left:4px}
 .why.later{background:var(--laterbg);color:var(--latertx)}
@@ -143,19 +146,18 @@ nav button.on{color:var(--pri)}
 .leaflet-control-zoom a{background:var(--card)!important;color:var(--tx)!important;border-color:var(--line)!important}
 .leaflet-control-attribution{background:color-mix(in srgb,var(--card) 80%,transparent)!important;color:var(--mut)!important}
 .leaflet-control-attribution a{color:var(--blue)!important}
-.theme-btn{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--tx);font-size:18px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.theme-btn{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--tx);font-size:18px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 .sugwrap{position:relative}
 .sug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px #0006;max-height:min(320px,45vh);overflow-y:auto}
 .sug-it{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--tx);padding:11px 12px;font:inherit;font-size:15px;min-height:48px}
 .sug-it:last-child{border-bottom:0}
 .sug-it:active,.sug-it:focus-visible{background:var(--card2);outline:none}
-.sug-it>span{font-size:18px;flex:0 0 auto}
 .sug-it b{font-weight:600}
 .sug-it small{display:block;color:var(--mut);font-size:12px}
 .check{font-size:12px;margin:6px 0 0;min-height:16px}
 .check.ok{color:var(--pri)}.check.warn{color:var(--warn)}
-#prox{position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:calc(var(--hdr) + env(safe-area-inset-top) + 8px);z-index:1300;background:var(--card);border:3px solid var(--warn);border-radius:16px;padding:12px 14px;box-shadow:0 12px 32px #0007}
-#prox.at-house{border-color:var(--pri)}
+#prox{position:fixed;border-width:2px!important;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:calc(var(--hdr) + env(safe-area-inset-top) + 8px);z-index:1300;background:var(--card);border:3px solid var(--warn);border-radius:16px;padding:12px 14px;box-shadow:0 12px 32px #0007}
+#prox.at-house{border-color:var(--ok)}
 #prox .pt{font-size:13px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 #prox .pa{font-size:19px;font-weight:800;margin:4px 0 2px}
 #prox .pk{font-size:14px;color:var(--pktx);font-weight:700}
@@ -172,16 +174,16 @@ body.navon #prox{top:calc(env(safe-area-inset-top) + 112px)}
 body.navon #toast{bottom:auto;top:42%}
 #navMap{position:absolute;inset:0}
 #navTop{position:absolute;z-index:500;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px #0006}
-#navTop .ar{font-size:44px;line-height:1;width:56px;height:56px;display:flex;align-items:center;justify-content:center;background:var(--blue);color:#fff;border-radius:12px;flex:0 0 auto}
+#navTop .ar{font-size:40px;line-height:1;width:56px;height:56px;display:flex;align-items:center;justify-content:center;background:var(--btnbg);color:var(--btntx);border-radius:12px;flex:0 0 auto}
 #navTop .ds{font-size:26px;font-weight:800;line-height:1.1}
 #navTop .ins{font-size:16px;font-weight:600;line-height:1.25}
 #navTop .then{font-size:12px;color:var(--mut);margin-top:2px}
 #navBot{position:absolute;z-index:500;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:0 -6px 24px #0005}
 #navBot .dest{font-size:16px;font-weight:700}
 #navBot .meta{font-size:12px;color:var(--mut)}
-#navBot.arrived{border:3px solid var(--pri)}
+#navBot.arrived{border:2px solid var(--ok)}
 .navside{position:absolute;z-index:500;right:max(10px,env(safe-area-inset-right));display:flex;flex-direction:column;gap:8px}
-.navside button{width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:20px;box-shadow:0 4px 12px #0005}
+.navside button{width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:20px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px #0005}
 .nav-me{width:34px;height:34px;transition:transform .4s}
 .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:3px;font-weight:700}
 </style>
@@ -191,8 +193,8 @@ body.navon #toast{bottom:auto;top:42%}
   <img src="icon.svg" alt="">
   <h1>RotaFácil</h1>
   <div class="kpi" id="hdrKpi"></div>
-  <button class="btn small primary" id="updBtn" data-act="update-app" hidden style="min-height:38px">🔄 Atualizar</button>
-  <button class="theme-btn" data-act="theme-toggle" id="themeBtn" aria-label="Trocar entre claro e escuro">🌙</button>
+  <button class="btn small primary" id="updBtn" data-act="update-app" hidden style="min-height:38px">Atualizar</button>
+  <button class="theme-btn" data-act="theme-toggle" id="themeBtn" aria-label="Trocar entre claro e escuro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
 </header>
 
 <main>
@@ -201,7 +203,7 @@ body.navon #toast{bottom:auto;top:42%}
   <div class="card" id="startCard"></div>
 
   <div class="card">
-    <h2>➕ Adicionar endereço</h2>
+    <h2>Adicionar endereço</h2>
     <div class="sugwrap">
       <input id="addr" placeholder="Comece a digitar a rua… (ex.: epis 1500)" autocomplete="off" autocapitalize="words" enterkeyhint="done">
       <div class="sug" id="addrSug" hidden></div>
@@ -214,7 +216,7 @@ body.navon #toast{bottom:auto;top:42%}
     <div style="height:10px"></div>
     <button class="btn primary block" data-act="add">Adicionar parada</button>
     <details>
-      <summary>📋 Colar vários endereços de uma vez</summary>
+      <summary>Colar vários endereços de uma vez</summary>
       <textarea id="bulk" rows="7" placeholder="Um endereço por linha. Exemplos:&#10;Rua das Flores, 120 - Centro&#10;Av. Brasil, 455 apto 12 | 2&#10;2x Rua Sete de Setembro, 88&#10;01310-100, 1500"></textarea>
       <button class="btn block" style="margin-top:8px" data-act="bulk">Adicionar lista</button>
       <p class="hint">Mais de um pacote: termine a linha com <b>| 2</b> ou comece com <b>2x</b>. Endereço repetido soma na mesma casa.</p>
@@ -222,8 +224,8 @@ body.navon #toast{bottom:auto;top:42%}
   </div>
 
   <div class="sticky actions">
-    <button class="btn" data-act="geocode">📍 Localizar</button>
-    <button class="btn primary" data-act="optimize">⚡ Otimizar rota</button>
+    <button class="btn" data-act="geocode">Localizar</button>
+    <button class="btn primary" data-act="optimize">Otimizar rota</button>
   </div>
   <div id="geoProg" class="card" style="display:none"></div>
   <div class="card" id="stopsSummary"></div>
@@ -238,9 +240,9 @@ body.navon #toast{bottom:auto;top:42%}
     <div class="pickbar" id="pickbar" style="display:none"><span style="flex:1" id="pickTxt"></span><button class="btn small" data-act="pick-cancel">Cancelar</button></div>
   </div>
   <div class="actions" style="margin-top:8px">
-    <button class="btn small" data-act="map-fit">🔎 Ver tudo</button>
-    <button class="btn small" data-act="map-me">📡 Onde estou</button>
-    <button class="btn small" data-act="map-hist">🔥 Histórico</button>
+    <button class="btn small" data-act="map-fit">Ver tudo</button>
+    <button class="btn small" data-act="map-me">Onde estou</button>
+    <button class="btn small" data-act="map-hist">Histórico</button>
   </div>
 </section>
 
@@ -265,7 +267,7 @@ body.navon #toast{bottom:auto;top:42%}
 <!-- ================= AJUSTES ================= -->
 <section id="t-set" class="tab">
   <div class="card">
-    <h2>🚗 Fiat Palio 1.0 (1997) — gasolina</h2>
+    <h2>Fiat Palio 1.0 (1997) — gasolina</h2>
     <div class="grid2">
       <div><label>Consumo (km por litro)</label><input id="kmPerL" type="text" inputmode="decimal" step="0.1"></div>
       <div><label>Preço do litro (R$)</label><input id="fuelPrice" type="text" inputmode="decimal" step="0.01"></div>
@@ -273,7 +275,7 @@ body.navon #toast{bottom:auto;top:42%}
     <p class="hint">Coloque quantos km o carro faz por litro e o preço da gasolina em São Carlos. Os km rodados vêm automático da rota otimizada.</p>
   </div>
   <div class="card">
-    <h2>💰 Quanto recebo por pacote</h2>
+    <h2>Quanto recebo por pacote</h2>
     <div class="grid3">
       <div><label>Normal (R$)</label><input id="payBase" type="text" inputmode="decimal"></div>
       <div><label>Com meta (R$)</label><input id="payBonus" type="text" inputmode="decimal"></div>
@@ -282,13 +284,13 @@ body.navon #toast{bottom:auto;top:42%}
     <p class="hint">Entregando <b>acima</b> da meta dos pacotes da rota do dia, todos os pacotes entregues daquele dia saem pelo valor "com meta". Pagamento por quinzena: dias 1 a 15 e 16 ao fim do mês.</p>
   </div>
   <div class="card">
-    <h2>🌓 Aparência</h2>
+    <h2>Aparência</h2>
     <div class="chips" id="themeChips" style="margin-bottom:0"></div>
-    <p class="hint">Automático segue o celular (claro de dia, escuro à noite, se o celular estiver assim). O botão no topo troca na hora.</p>
+    <p class="hint">Escuro é o padrão. Automático segue o celular. O botão no topo troca na hora.</p>
   </div>
   <div class="card">
-    <h2>🗺️ Rota</h2>
-    <div class="hint" style="margin-top:0">📍 Cidade fixa: <b>São Carlos – SP</b>. Os endereços são procurados só dentro de São Carlos.</div>
+    <h2>Rota</h2>
+    <div class="hint" style="margin-top:0">Cidade fixa: <b>São Carlos – SP</b>. Os endereços são procurados só dentro de São Carlos.</div>
     <label>Número de regiões</label>
     <select id="regions">
       <option value="auto">Automático (≈12 paradas por região)</option>
@@ -306,19 +308,19 @@ body.navon #toast{bottom:auto;top:42%}
     </div>
   </div>
   <div class="card">
-    <h2>🧪 Testar o app</h2>
+    <h2>Testar o app</h2>
     <p class="hint" style="margin-top:0">Cria cerca de 100 pacotes fictícios perto do ponto de partida (ou do centro de São Carlos) para você ver como funciona.</p>
     <button class="btn block" style="margin-top:10px" data-act="demo">Gerar entregas de teste</button>
   </div>
   <div class="card">
-    <h2>💾 Backup</h2>
+    <h2>Backup</h2>
     <p class="hint" style="margin-top:0">Guarda uma cópia do histórico, ganhos, casas aprendidas e pinos (mande para o seu WhatsApp ou e-mail). Num celular novo, use "Restaurar".</p>
-    <div class="actions" style="margin-top:10px"><button class="btn" data-act="backup-out">📤 Fazer backup</button><button class="btn" data-act="backup-in">📥 Restaurar</button></div>
+    <div class="actions" style="margin-top:10px"><button class="btn" data-act="backup-out">Fazer backup</button><button class="btn" data-act="backup-in">Restaurar</button></div>
     <input type="file" id="backupFile" accept=".json,application/json" hidden>
     <p class="hint" id="backupInfo"></p>
   </div>
   <div class="card">
-    <h2>🗑️ Dados</h2>
+    <h2>Dados</h2>
     <div class="actions">
       <button class="btn bad" data-act="clear-stops">Apagar paradas</button>
       <button class="btn bad" data-act="clear-all">Apagar tudo</button>
@@ -329,11 +331,11 @@ body.navon #toast{bottom:auto;top:42%}
 </main>
 
 <nav id="nav">
-  <button data-tab="stops" class="on"><span>📦</span>Paradas</button>
-  <button data-tab="map"><span>🗺️</span>Mapa</button>
-  <button data-tab="route"><span>🛣️</span>Rota</button>
-  <button data-tab="cost"><span>⛽</span>Gastos</button>
-  <button data-tab="set"><span>⚙️</span>Ajustes</button>
+  <button data-tab="stops" class="on"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>Paradas</button>
+  <button data-tab="map"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Mapa</button>
+  <button data-tab="route"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></svg>Rota</button>
+  <button data-tab="cost"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Gastos</button>
+  <button data-tab="set"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Ajustes</button>
 </nav>
 <div id="toast"></div>
 <div id="prox" hidden></div>
@@ -341,8 +343,8 @@ body.navon #toast{bottom:auto;top:42%}
   <div id="navMap"></div>
   <div id="navTop"></div>
   <div class="navside" id="navSide" style="top:calc(110px + env(safe-area-inset-top))">
-    <button data-act="nav-mute" id="navMute" aria-label="Voz ligada ou desligada">🔊</button>
-    <button data-act="nav-center" id="navCenter" aria-label="Centralizar no carro">🎯</button>
+    <button data-act="nav-mute" id="navMute" aria-label="Voz ligada ou desligada"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+    <button data-act="nav-center" id="navCenter" aria-label="Centralizar no carro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
   </div>
   <div id="navBot"></div>
 </div>
@@ -368,6 +370,7 @@ const fmt = (n, d = 1) => Number(n || 0).toLocaleString('pt-BR', {minimumFractio
 const brl = n => Number(n || 0).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
 const uid = () => Math.random().toString(36).slice(2, 10);
 const LET = 'ABCDEFGHIJKL';
+const ICON_MOON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>', ICON_SUN = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>', ICON_SPK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>', ICON_MUTE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>';
 const RCOL = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899', '#84cc16'];
 
 function toast(msg, ms = 2400) {
@@ -435,11 +438,11 @@ const pkTags = s => { const n = pkCount(s); return `<span class="tag" style="bac
    ========================================================= */
 const LS = 'rotafacil.v1', LSG = 'rotafacil.geo';
 const DEF = {vehicle: 'palio', kmPerL: 10, fuelPrice: 6.29, city: 'São Carlos, SP', start: null, startLabel: '', regions: 'auto',
-  roundTrip: false, useRoads: true, roadFactor: 1.35, avgSpeed: 25, minPerStop: 2, learnGps: true, theme: 'auto', proxVoice: true, proxDist: 40, payBase: 1.8, payBonus: 2, goalPct: 96};
+  roundTrip: false, useRoads: true, roadFactor: 1.35, avgSpeed: 25, minPerStop: 2, learnGps: true, theme: 'dark', proxVoice: true, proxDist: 40, payBase: 1.8, payBonus: 2, goalPct: 96};
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(LS));
-    if (d) { d.settings = {...DEF, ...d.settings}; if (d.settings.vehicle !== 'palio') { d.settings.vehicle = 'palio'; d.settings.kmPerL = 10; } d.settings.city = DEF.city; d.history ||= []; d.freq ||= {h: {}, r: {}}; delete d.track; delete d.odo; return d; }
+    if (d) { d.settings = {...DEF, ...d.settings}; if (d.settings.vehicle !== 'palio') { d.settings.vehicle = 'palio'; d.settings.kmPerL = 10; } d.settings.city = DEF.city; if (!d.settings.layoutV2) { d.settings.theme = 'dark'; d.settings.layoutV2 = true; } d.history ||= []; d.freq ||= {h: {}, r: {}}; delete d.track; delete d.odo; return d; }
   } catch (e) {}
   return {settings: {...DEF}, stops: [], route: null, history: [], freq: {h: {}, r: {}}};
 }
@@ -474,13 +477,13 @@ function saveNow() { // true só se gravou
   for (let i = 0; i < 2; i++) {
     try { localStorage.setItem(LS, stateJSON()); return true; } catch (e) { freeCaches(); }
   }
-  toast('⚠️ Memória do celular cheia: faça um backup e apague dias antigos'); return false;
+  toast('Memória do celular cheia: faça um backup e apague dias antigos'); return false;
 }
 // grava na hora quando o app vai para segundo plano (trocar para o Waze, apagar a tela, fechar)
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
 window.addEventListener('pagehide', () => saveNow());
 // app aberto em duas janelas (ícone + Chrome): a outra recarrega para não gravar por cima
-window.addEventListener('storage', e => { if (e.key === LS || e.key === LSA) { toast('🔄 Atualizado com a outra janela do app'); setTimeout(() => location.reload(), 400); } });
+window.addEventListener('storage', e => { if (e.key === LS || e.key === LSA) { toast('Atualizado com a outra janela do app'); setTimeout(() => location.reload(), 400); } });
 try { navigator.storage?.persist?.(); } catch (e) {} // pede ao celular para não apagar os dados sozinho
 
 const curPlat = 'pct'; let curQty = 1;
@@ -655,7 +658,7 @@ function suggestAddr(q, limit = 7) {
     const hk = skey(streetText(h.raw)); const hn = extractNumber(h.raw);
     if (!matchAll(qt, hk.core.split(' '))) continue;
     if (num && !String(hn).startsWith(num)) continue;
-    out.push({icon: '🏠', label: h.raw, sub: `já entregue ${h.n}× · ${h.pk} pct${h.src === 'gps' ? ' · posição pelo GPS' : ''}`, value: h.raw, score: 100 + h.n});
+    out.push({kind: 'house', label: h.raw, sub: `já entregue ${h.n}× · ${h.pk} pct${h.src === 'gps' ? ' · posição pelo GPS' : ''}`, value: h.raw, score: 100 + h.n});
     seen.add('h:' + norm(h.raw));
   }
   // ruas do mapa de São Carlos
@@ -670,7 +673,7 @@ function suggestAddr(q, limit = 7) {
     streets.push({r, sc, fr});
   }
   streets.sort((a, b) => b.sc - a.sc).slice(0, limit).forEach(({r, sc, fr}) => out.push({
-    icon: fr ? '⭐' : '🛣️', label: num ? `${r.name}, ${num}${comp}` : r.name,
+    kind: 'street', label: num ? `${r.name}, ${num}${comp}` : r.name,
     sub: fr ? `rua que você já entregou · ${fr.pk} pct` : (num ? 'toque para usar' : 'toque e digite o número'),
     value: num ? `${r.name}, ${num}${comp}` : `${r.name}, `, needNum: !num, score: sc}));
   return out.sort((a, b) => b.score - a.score).slice(0, limit);
@@ -684,15 +687,15 @@ function checkAddr(v) { // aviso ao vivo: o app vai achar esse endereço?
   const n = extractNumber(v);
   if (m) return n === 's/n' ? {cls: 'warn', txt: `✓ ${m} — falta o número da casa`} : {cls: 'ok', txt: `✓ ${m}, nº ${n}`};
   const sg = suggestAddr(v, 1);
-  if (sg.length && sg[0].icon !== '🏠') return {cls: 'warn', txt: `❓ Você quis dizer ${sg[0].label.split(',')[0]}? Toque na sugestão`};
-  if (sg.length) return {cls: '', txt: '👆 Toque numa sugestão para completar'};
-  return {cls: 'warn', txt: '⚠️ Rua não reconhecida no mapa de São Carlos — confira o nome (o app ainda tenta pela internet)'};
+  if (sg.length && sg[0].kind !== 'house') return {cls: 'warn', txt: `Você quis dizer ${sg[0].label.split(',')[0]}? Toque na sugestão`};
+  if (sg.length) return {cls: '', txt: 'Toque numa sugestão para completar'};
+  return {cls: 'warn', txt: 'Rua não reconhecida no mapa de São Carlos — confira o nome (o app ainda tenta pela internet)'};
 }
 function attachSuggest(input, box, check) {
   let items = [];
   const paint = () => {
     items = document.activeElement === input ? suggestAddr(input.value).filter(it => norm(it.value) !== norm(input.value)) : []; // não repete o que já está digitado
-    box.innerHTML = items.map((it, i) => `<button type="button" class="sug-it" data-i="${i}"><span>${it.icon}</span><div><b>${esc(it.label)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</div></button>`).join('');
+    box.innerHTML = items.map((it, i) => `<button type="button" class="sug-it" data-i="${i}"><div><b>${esc(it.label)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</div></button>`).join('');
     box.hidden = !items.length;
     if (check) { const c = checkAddr(input.value); check.className = 'check ' + c.cls; check.textContent = c.txt; }
   };
@@ -907,21 +910,21 @@ function geocodeAll() { // se já estiver localizando, devolve a mesma tarefa (n
     try {
       for (let i = 0; i < todo.length; i++) {
         if (Date.now() - lastPaint > 250 || i === todo.length - 1) {
-          box.innerHTML = `📍 Localizando ${i + 1} de ${todo.length}…<div class="hint">${esc(todo[i].raw)}</div><div class="progress"><i style="width:${(i / todo.length) * 100}%"></i></div>`;
+          box.innerHTML = `Localizando ${i + 1} de ${todo.length}…<div class="hint">${esc(todo[i].raw)}</div><div class="progress"><i style="width:${(i / todo.length) * 100}%"></i></div>`;
         }
         if (await geocodeStop(todo[i])) ok++;
         if (Date.now() - lastPaint > 250) { save(); renderStops(); lastPaint = Date.now(); }
       }
     } finally { box.style.display = 'none'; geocoding = false; save(); }
     const net = todo.filter(s => s.netErr).length, fail = todo.filter(s => s.geo === 'fail').length;
-    toast(net ? `📶 Sem sinal: ${net} endereço(s) ficaram para depois — o app tenta de novo quando a internet voltar`
-      : fail ? `${ok} localizados, ${fail} não achados — corrija o texto ou marque no mapa` : `Todos os ${ok} endereços localizados ✔`, 4500);
+    toast(net ? `Sem sinal: ${net} endereço(s) ficaram para depois — o app tenta de novo quando a internet voltar`
+      : fail ? `${ok} localizados, ${fail} não achados — corrija o texto ou marque no mapa` : `Todos os ${ok} endereços localizados `, 4500);
     renderAll();
     return fail === 0 && net === 0;
   })();
   return geocodeP;
 }
-window.addEventListener('online', () => { if (S.stops.some(s => s.lat == null && s.geo === 'pending')) { toast('📶 Internet voltou — localizando o que faltou'); geocodeAll(); } });
+window.addEventListener('online', () => { if (S.stops.some(s => s.lat == null && s.geo === 'pending')) { toast('Internet voltou — localizando o que faltou'); geocodeAll(); } });
 
 /* =========================================================
    OTIMIZADOR
@@ -1115,15 +1118,15 @@ async function osrmTripSeed(nodes) { // segunda opinião: o resolvedor do própr
 let optimizing = false;
 async function optimize() {
   if (optimizing) return;
-  if (geocoding || S.stops.some(s => s.lat == null && s.geo === 'pending')) { toast('⏳ Terminando de localizar os endereços antes de otimizar…'); await geocodeAll(); }
+  if (geocoding || S.stops.some(s => s.lat == null && s.geo === 'pending')) { toast('Terminando de localizar os endereços antes de otimizar…'); await geocodeAll(); }
   const semLocal = S.stops.filter(s => s.lat == null && s.status === 'pending').length;
-  if (semLocal) toast(`⚠️ ${semLocal} endereço(s) sem local ficaram FORA da rota — corrija ou marque no mapa`, 5000);
+  if (semLocal) toast(`${semLocal} endereço(s) sem local ficaram FORA da rota — corrija ou marque no mapa`, 5000);
   const list = S.stops.filter(s => s.lat != null && s.status === 'pending'); // entregues e "não entregue" não voltam para a rota
   if (!list.length) return toast('Nenhuma parada pendente localizada para otimizar');
   // paradas já feitas hoje (de rotas anteriores): guardam o km já rodado e a numeração
   const visited = (S.route ? routeStops() : S.stops).filter(s => s.status !== 'pending' && s.order != null).sort((a, b) => a.order - b.order);
   optimizing = true; const btns = document.querySelectorAll('[data-act=optimize]'); const say = t => btns.forEach(b => b.textContent = t);
-  btns.forEach(b => b.disabled = true); say('⏳ Otimizando…');
+  btns.forEach(b => b.disabled = true); say('Otimizando…');
   try {
     let start = S.settings.start;
     if (visited.length) { // re-otimizando no meio do dia: parte de onde você está (ou da última entrega)
@@ -1143,7 +1146,7 @@ async function optimize() {
     let M = null, src = 'estimativa';
     if (S.settings.useRoads && N >= 2) {
       try {
-        const r = await roadMatrix(nodes, (a, b) => say(`⏳ Ruas ${a}/${b}…`));
+        const r = await roadMatrix(nodes, (a, b) => say(`Ruas ${a}/${b}…`));
         M = r.M; src = r.ok === r.tot ? 'ruas' : 'ruas (parcial)';
       } catch (e) { console.warn('matriz', e); }
     }
@@ -1151,7 +1154,7 @@ async function optimize() {
     const d = (a, b) => { if (a === b) return 0; const v = M?.[a]?.[b]; return v != null ? v : hav(nodes[a], nodes[b]) * f; };
 
     // sementes: "casa mais perto" + (com sinal) a rota do serviço externo; depois busca intensiva em cada uma
-    say('⏳ Procurando a melhor ordem…');
+    say('Procurando a melhor ordem…');
     const tailSet = new Set(list.map((s, i) => s.later ? i + off : -1).filter(i => i >= 0 && i !== startIdx)); // "voltar depois" vai para o fim
     const ids = [...Array(N).keys()].filter(i => i !== startIdx && !tailSet.has(i));
     const roundTrip = !!(S.settings.roundTrip && start);
@@ -1194,7 +1197,7 @@ async function optimize() {
     const routeIds = [...visited.map(v => v.id), ...seq.map(x => list[x - off].id)];
     S.route = {at: Date.now(), km, src, start, regions: new Set(routeIds.map(id => S.stops.find(x => x.id === id)?.region)).size, ids: routeIds, geom: null, roadKm: null};
     saveNow(); renderAll();
-    const avisos = [semLocal ? `⚠️ ${semLocal} endereço(s) sem local ficaram fora da rota` : '', src !== 'ruas' ? '📶 km estimado (sinal fraco)' : ''].filter(Boolean).join(' · ');
+    const avisos = [semLocal ? `${semLocal} endereço(s) sem local ficaram fora da rota` : '', src !== 'ruas' ? 'km estimado (sinal fraco)' : ''].filter(Boolean).join(' · ');
     if (NV.on) toast(`Rota refeita: ${n} parada(s) · ${fmt(km)} km${avisos ? ' · ' + avisos : ''}`, 4000);
     showTab('route');
     if (!NV.on) openStartSheet(avisos); else navNext(); // navegando: segue pela rota nova
@@ -1206,7 +1209,7 @@ async function optimize() {
       osrmRoute(pts).then(({geom, km: rk}) => { if (S.route?.at === at) { S.route.geom = geom; S.route.roadKm = rk; try { localStorage.setItem(LSGEOM, JSON.stringify({at, geom})); } catch (e) {} save(); renderAll(); } }).catch(e => console.warn('OSRM route', e));
     }
   } finally {
-    optimizing = false; btns.forEach(b => { b.disabled = false; b.textContent = '⚡ Otimizar rota'; });
+    optimizing = false; btns.forEach(b => { b.disabled = false; b.textContent = 'Otimizar rota'; });
   }
 }
 
@@ -1241,9 +1244,9 @@ function renderHeader() {
 }
 function renderStart() {
   const st = S.settings.start;
-  $('#startCard').innerHTML = `<h2>🏁 Ponto de partida</h2>
+  $('#startCard').innerHTML = `<h2>Ponto de partida</h2>
     <div class="sub" style="color:var(--mut);font-size:13px;margin-bottom:8px">${st ? esc(S.settings.startLabel || `${st.lat.toFixed(5)}, ${st.lng.toFixed(5)}`) : 'Não definido — a rota começa onde você estiver ao otimizar.'}</div>
-    <div class="actions"><button class="btn small" data-act="start-gps">📡 Minha localização</button><button class="btn small" data-act="start-addr">✍️ Endereço</button><button class="btn small" data-act="start-map">📌 No mapa</button></div>`;
+    <div class="actions"><button class="btn small" data-act="start-gps">Minha localização</button><button class="btn small" data-act="start-addr">Endereço</button><button class="btn small" data-act="start-map">No mapa</button></div>`;
 }
 function renderPlatChips() {
   $('#qty').textContent = curQty;
@@ -1254,20 +1257,20 @@ function renderStops() {
   const nf = S.stops.filter(s => s.geo === 'fail').length, np = S.stops.filter(s => s.geo === 'pending').length;
   $('#stopsSummary').innerHTML = S.stops.length ? `
     <div class="grid3"><div class="stat"><b>${c.stops}</b><small>casas</small></div><div class="stat"><b>${c.pk}</b><small>pacotes</small></div><div class="stat"><b>${multi}</b><small>casas c/ 2+</small></div></div>
-    ${np ? `<p class="hint">⏳ ${np} endereço(s) ainda não localizados — toque em <b>Localizar</b>.</p>` : ''}
-    ${nf ? `<p class="hint" style="color:var(--badtx)">⚠️ ${nf} não encontrado(s): corrija o texto ou marque no mapa.</p>` : ''}
-    ${S.route ? `<p class="hint">✅ Rota otimizada. Adicionou algo novo? Otimize de novo.</p>` : ''}` : `<div class="empty">Nenhuma parada ainda.<br>Digite os endereços acima ou cole a lista do app da plataforma.</div>`;
+    ${np ? `<p class="hint">${np} endereço(s) ainda não localizados — toque em <b>Localizar</b>.</p>` : ''}
+    ${nf ? `<p class="hint" style="color:var(--badtx)">${nf} não encontrado(s): corrija o texto ou marque no mapa.</p>` : ''}
+    ${S.route ? `<p class="hint">Rota otimizada. Adicionou algo novo? Otimize de novo.</p>` : ''}` : `<div class="empty">Nenhuma parada ainda.<br>Digite os endereços acima ou cole a lista do app da plataforma.</div>`;
 
-  const geoIcon = {ok: '📍', est: '📍', gps: '🎯', approx: '≈', fail: '⚠️', pending: '⏳', manual: '📌'};
+  const geoIcon = {};
   const sorted = [...S.stops].sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9));
   $('#stopList').innerHTML = sorted.map(s => {
     const n = pkCount(s);
     return `<div class="item ${s.status === 'done' ? 'done' : ''}">
       ${s.region != null ? `<span class="reg" style="background:${RCOL[s.region % 8]}">${LET[s.region]}</span>` : `<span class="reg" style="background:#334155">–</span>`}
       <div class="tx"><div>${s.order ? `<b>${s.order}.</b> ` : ''}${esc(s.raw)}</div>
-      <div class="sub"><b>nº ${esc(s.number)}</b> · ${s.lat != null && mts(s, SC) > FAR ? `<b style="color:var(--warn)">⚠️ ${fmt(mts(s, SC) / 1000, 0)} km — confira</b> · ` : ''}<span class="geo-${['manual', 'est', 'gps'].includes(s.geo) ? 'ok' : s.geo}">${geoIcon[s.geo] || ''} ${s.geo === 'approx' ? 'aprox. (meio da rua)' : s.geo === 'est' ? esc(s.bairro || s.street) + ' · nº estimado' : s.geo === 'gps' ? esc(s.bairro || s.street) + ' · posição pelo GPS' : s.geo === 'fail' ? 'não encontrado' : s.geo === 'pending' ? 'a localizar' : esc(s.bairro || s.street)}</span> · ${pkTags(s)}${whyTag(s)}</div></div>
+      <div class="sub"><b>nº ${esc(s.number)}</b> · ${s.lat != null && mts(s, SC) > FAR ? `<b style="color:var(--warn)">${fmt(mts(s, SC) / 1000, 0)} km — confira</b> · ` : ''}<span class="geo-${['manual', 'est', 'gps'].includes(s.geo) ? 'ok' : s.geo}">${geoIcon[s.geo] || ''} ${s.geo === 'approx' ? 'aprox. (meio da rua)' : s.geo === 'est' ? esc(s.bairro || s.street) + ' · nº estimado' : s.geo === 'gps' ? esc(s.bairro || s.street) + ' · posição pelo GPS' : s.geo === 'fail' ? 'não encontrado' : s.geo === 'pending' ? 'a localizar' : esc(s.bairro || s.street)}</span> · ${pkTags(s)}${whyTag(s)}</div></div>
       <div class="stepper" style="gap:2px"><button data-act="pk-" data-id="${s.id}" style="width:34px;height:34px;font-size:18px">−</button><span class="badge ${n > 1 ? 'multi' : ''}">${n}</span><button data-act="pk+" data-id="${s.id}" style="width:34px;height:34px;font-size:18px">+</button></div>
-      <button class="btn small" data-act="menu" data-id="${s.id}" aria-label="Editar">✏️</button>
+      <button class="btn small" data-act="menu" data-id="${s.id}" aria-label="Editar"></button>
     </div>`;
   }).join('');
 }
@@ -1290,39 +1293,39 @@ function pendingOrdered() {
 function nextStop() { return pendingOrdered()[0]; }
 const REASONS = {absent: 'Ninguém em casa', address: 'Endereço errado', refused: 'Recusado', other: 'Outro motivo'};
 const whyTag = s => s.status === 'fail' ? `<span class="why">${esc(REASONS[s.reason] || 'Não entregue')}</span>`
-  : (s.status === 'pending' && s.later) ? `<span class="why later">🔁 voltar depois${s.later > 1 ? ' (' + s.later + 'x)' : ''}</span>` : '';
+  : (s.status === 'pending' && s.later) ? `<span class="why later">voltar depois${s.later > 1 ? ' (' + s.later + 'x)' : ''}</span>` : '';
 function renderRoute() {
   renderProx();
   if (!S.route) {
-    $('#nextCard').innerHTML = `<div class="card empty">Ainda não há rota.<br><br><button class="btn primary" data-act="optimize">⚡ Otimizar rota</button></div>`;
+    $('#nextCard').innerHTML = `<div class="card empty">Ainda não há rota.<br><br><button class="btn primary" data-act="optimize">Otimizar rota</button></div>`;
     $('#regionTable').style.display = 'none'; $('#regionList').innerHTML = ''; return;
   }
   $('#regionTable').style.display = '';
   const rs = routeStops(); const nx = nextStop(); const total = rs.length;
   const inRoute = new Set(S.route.ids), fora = S.stops.filter(x => x.status === 'pending' && !inRoute.has(x.id)).length;
-  const foraHtml = fora ? `<div class="card" style="border-color:var(--warn)"><div class="row"><div style="flex:1">⚠️ <b>${fora} parada(s) nova(s)</b> fora da rota</div><button class="btn small primary" style="flex:0 0 auto" data-act="optimize">⚡ Otimizar</button></div></div>` : '';
+  const foraHtml = fora ? `<div class="card" style="border-color:var(--warn)"><div class="row"><div style="flex:1"><b>${fora} parada(s) nova(s)</b> fora da rota</div><button class="btn small primary" style="flex:0 0 auto" data-act="optimize">Otimizar</button></div></div>` : '';
   if (nx) {
     const n = pkCount(nx);
     $('#nextCard').innerHTML = foraHtml + `<div class="card next">
       <div class="row" style="justify-content:space-between"><span style="flex:0"><span class="reg" style="background:${RCOL[nx.region % 8]}">${LET[nx.region]}</span></span><span style="color:var(--mut);font-size:13px;text-align:right">Parada ${nx.order} de ${total}</span></div>
       <div class="addr">${esc(nx.raw)}</div>${whyTag(nx) ? `<div style="margin:-2px 0 6px">${whyTag(nx)}</div>` : ''}
-      <div class="pk">${n > 1 ? `⚠️ <b>${n} PACOTES nesta casa</b>` : '1 pacote'}</div>
+      <div class="pk">${n > 1 ? `<b>${n} PACOTES nesta casa</b>` : '1 pacote'}</div>
       <div class="grid2" style="margin-top:12px">
-        <button class="btn primary" data-act="done" data-id="${nx.id}">✅ Entregue</button>
-        <button class="btn bad" data-act="fail" data-id="${nx.id}">❌ Não entregue</button>
+        <button class="btn ok" data-act="done" data-id="${nx.id}">Entregue</button>
+        <button class="btn bad" data-act="fail" data-id="${nx.id}">Não entregue</button>
       </div>
-      <button class="btn blue block" style="margin-top:8px;font-size:17px;min-height:54px" data-act="nav-start" data-id="${nx.id}">${S.stops.some(s => s.status !== 'pending') ? '▶️ Continuar rota' : '▶️ Iniciar rota'} <small style="font-weight:500;opacity:.85">· abre o mapa</small></button>
+      <button class="btn primary block" style="margin-top:8px;font-size:17px;min-height:54px" data-act="nav-start" data-id="${nx.id}">${S.stops.some(s => s.status !== 'pending') ? 'Continuar rota' : 'Iniciar rota'} <small style="font-weight:500;opacity:.85">· abre o mapa</small></button>
       <div class="grid2" style="margin-top:8px">
         <a class="btn" href="${wazeUrl(nx)}" target="_blank" rel="noopener">Waze</a>
-        <a class="btn" href="${gmapsUrl(nx)}" target="_blank" rel="noopener">🗺️ Google Maps</a>
+        <a class="btn" href="${gmapsUrl(nx)}" target="_blank" rel="noopener">Google Maps</a>
       </div>
       <a class="btn small block" style="margin-top:8px" href="${gmapsMulti()}" target="_blank" rel="noopener">Abrir as próximas 10 paradas no Google Maps</a>
     </div>`;
   } else {
-    $('#nextCard').innerHTML = foraHtml + (fora ? '' : `<div class="card next"><div class="addr">🎉 Todas as paradas concluídas!</div><p class="hint">Vá em ⛽ Gastos para fechar o dia.</p></div>`);
+    $('#nextCard').innerHTML = foraHtml + (fora ? '' : `<div class="card next"><div class="addr">Todas as paradas concluídas!</div><p class="hint">Vá em Gastos para fechar o dia.</p></div>`);
   }
   const G = groupRoute(); const km = planKm();
-  $('#regionTable').innerHTML = `<h2>🧭 Regiões <small style="color:var(--mut);font-weight:500">· ${fmt(km)} km ${S.route.src === 'ruas' || S.route.roadKm ? 'pelas ruas' : 'estimados'}</small></h2>
+  $('#regionTable').innerHTML = `<h2>Regiões <small style="color:var(--mut);font-weight:500">· ${fmt(km)} km ${S.route.src === 'ruas' || S.route.roadKm ? 'pelas ruas' : 'estimados'}</small></h2>
     <table class="tbl"><tr><th>Região</th><th>Ruas</th><th>Casas</th><th>Pacotes</th><th>Feitas</th></tr>
     ${G.map(R => { const pk = R.stops.reduce((a, s) => a + pkCount(s), 0), dn = R.stops.filter(s => s.status !== 'pending').length;
       return `<tr><td><span class="reg" style="background:${RCOL[R.idx % 8]};width:24px;height:24px">${LET[R.idx]}</span></td><td>${R.streets.size}</td><td>${R.stops.length}</td><td><b>${pk}</b></td><td>${dn}/${R.stops.length}</td></tr>`; }).join('')}
@@ -1334,12 +1337,12 @@ function renderRoute() {
       <span class="reg" style="background:${RCOL[R.idx % 8]}">${LET[R.idx]}</span>
       <div style="flex:1"><b>Região ${LET[R.idx]}</b><div class="sub" style="color:var(--mut);font-size:12px">${R.stops.length} casas · ${pk} pacotes · ${R.streets.size} ruas</div></div><span>▾</span></summary>
       ${[...R.streets.values()].map(st => { const spk = st.houses.reduce((a, s) => a + pkCount(s), 0);
-        return `<div class="street"><h4><span>🛣️ ${esc(st.name)}${st.bairro ? ` <small>· ${esc(st.bairro)}</small>` : ''}</span><small>${st.houses.length} casa${st.houses.length > 1 ? 's' : ''} · ${spk} pct</small></h4>
+        return `<div class="street"><h4><span>${esc(st.name)}${st.bairro ? ` <small>· ${esc(st.bairro)}</small>` : ''}</span><small>${st.houses.length} casa${st.houses.length > 1 ? 's' : ''} · ${spk} pct</small></h4>
         ${st.houses.map(s => { const n = pkCount(s);
           return `<div class="house ${s.status}"><span class="badge">${s.order}</span>
             <div class="tx"><div>nº <b>${esc(s.number)}</b> <span class="sub" style="color:var(--mut);font-size:12px">${esc(s.raw)}</span></div><div>${pkTags(s)}${whyTag(s)}</div></div>
             <span class="badge ${n > 1 ? 'multi' : ''}" title="pacotes">${n}</span>
-            ${s.status === 'pending' ? `<button class="btn small primary" data-act="done" data-id="${s.id}">✓</button><button class="btn small bad" data-act="fail" data-id="${s.id}">✕</button>` : `<button class="btn small" data-act="undo" data-id="${s.id}">${s.status === 'done' ? '✅' : '❌'} ↺</button>`}
+            ${s.status === 'pending' ? `<button class="btn small ok" data-act="done" data-id="${s.id}">✓</button><button class="btn small bad" data-act="fail" data-id="${s.id}">✕</button>` : `<button class="btn small" data-act="undo" data-id="${s.id}">Desfazer</button>`}
           </div>`; }).join('')}</div>`; }).join('')}
     </details>`;
   }).join('');
@@ -1356,7 +1359,7 @@ function renderCost() {
   const c = counts(), km = dayKm(), f = fuel(km), st = S.settings;
   const restantes = S.stops.filter(s => s.status === 'pending').length, learnedMin = S.freq?.minPerStop;
   const mins = learnedMin ? restantes * learnedMin : km / Math.max(5, +st.avgSpeed) * 60 + restantes * +st.minPerStop;
-  $('#planCard').innerHTML = `<h2>⛽ Gasto da rota</h2>${S.route ? `
+  $('#planCard').innerHTML = `<h2>Gasto da rota</h2>${S.route ? `
     <div class="grid3"><div class="stat"><b>${fmt(km)}</b><small>km</small></div><div class="stat"><b>${fmt(f.L, 2)}</b><small>litros</small></div><div class="stat"><b>${brl(f.R)}</b><small>gasolina</small></div></div>
     <div class="grid3" style="margin-top:8px"><div class="stat"><b>${Math.floor(mins / 60)}h${String(Math.round(mins % 60)).padStart(2, '0')}</b><small>${learnedMin ? 'tempo (aprendido)' : 'tempo est.'}</small></div><div class="stat"><b>${S.route.regions}</b><small>regiões</small></div><div class="stat"><b>${c.pk ? brl(f.R / c.pk) : '–'}</b><small>por pacote</small></div></div>
     ${S.kmPrev ? `<p class="hint">Inclui ${fmt(S.kmPrev)} km já rodados hoje antes de otimizar de novo.</p>` : ''}<p class="hint">Palio 1.0 (1997) · ${fmt(st.kmPerL)} km/L · ${brl(st.fuelPrice)}/L · distância ${S.route.roadKm || S.route.src === 'ruas' ? 'real pelas ruas' : 'estimada (linha reta × 1,35)'}</p>`
@@ -1365,18 +1368,18 @@ function renderCost() {
 
   const T = todayTotals(), pd = payFor(T.pk, T.pkDone, st), need = pkToGoal(T.pk, T.pkDone, st), restam = c.pk - c.pkDone - c.pkFail;
   const dayCost = fuel(dayKm()).R + (T.closed?.cost || 0);
-  $('#dayCard').innerHTML = `<h2>📦 Hoje</h2>
-    ${c.pk ? `<div class="grid3" style="margin-bottom:8px"><div class="stat"><b>${fmt(pd.rate * 100, 1)}%</b><small>do dia</small></div><div class="stat"><b>${brl(pd.unit)}</b><small>por pacote</small></div><div class="stat" style="outline:2px solid var(--pri)"><b>${brl(pd.value)}</b><small>a receber hoje</small></div></div>
-    <p class="hint" style="margin:0 0 8px">${pd.bonus ? `✅ Meta de ${fmt(st.goalPct, 1).replace(',0', '')}% batida — todos os pacotes saem a ${brl(st.payBonus)}.`
-      : need > restam ? `⚠️ A meta de ${fmt(st.goalPct, 1).replace(',0', '')}% não dá mais para bater hoje (precisaria de ${need} pct, restam ${restam}). Hoje sai a ${brl(st.payBase)} por pacote.`
-      : `🎯 Faltam <b>${need}</b> pct entregues para passar de ${fmt(st.goalPct, 1).replace(',0', '')}% e ganhar ${brl(st.payBonus)} em todos = ${brl((T.pkDone + need) * st.payBonus)}.`}
+  $('#dayCard').innerHTML = `<h2>Hoje</h2>
+    ${c.pk ? `<div class="grid3" style="margin-bottom:8px"><div class="stat"><b>${fmt(pd.rate * 100, 1)}%</b><small>do dia</small></div><div class="stat"><b>${brl(pd.unit)}</b><small>por pacote</small></div><div class="stat" style="outline:1px solid var(--tx)"><b>${brl(pd.value)}</b><small>a receber hoje</small></div></div>
+    <p class="hint" style="margin:0 0 8px">${pd.bonus ? `Meta de ${fmt(st.goalPct, 1).replace(',0', '')}% batida — todos os pacotes saem a ${brl(st.payBonus)}.`
+      : need > restam ? `A meta de ${fmt(st.goalPct, 1).replace(',0', '')}% não dá mais para bater hoje (precisaria de ${need} pct, restam ${restam}). Hoje sai a ${brl(st.payBase)} por pacote.`
+      : `Faltam <b>${need}</b> pct entregues para passar de ${fmt(st.goalPct, 1).replace(',0', '')}% e ganhar ${brl(st.payBonus)} em todos = ${brl((T.pkDone + need) * st.payBonus)}.`}
       ${T.closed ? `<br>Inclui a rota já fechada hoje (${T.closed.pkDone}/${T.closed.pk} pct).` : ''}
       Líquido (menos gasolina): <b>${brl(pd.value - dayCost)}</b></p>` : ''}
     <div class="grid3"><div class="stat"><b>${c.pkDone}</b><small>pct entregues</small></div><div class="stat"><b>${c.pkFail}</b><small>pct não entregues</small></div><div class="stat"><b>${c.pk - c.pkDone - c.pkFail}</b><small>faltam</small></div></div>
     <div class="progress"><i style="width:${c.pk ? (c.pkDone / c.pk) * 100 : 0}%"></i></div>
-    ${c.later ? `<p class="hint">🔁 Voltar depois: <b>${c.later}</b> casa(s), ${c.pkLater} pacote(s) — estão no fim da rota.</p>` : ''}
-    ${c.fail ? `<p class="hint">❌ Não entregues: ${Object.entries(c.why).map(([k, v]) => `${REASONS[k]} <b>${v}</b>`).join(' · ')} pacote(s)</p>` : ''}
-    <div class="actions" style="margin-top:10px"><button class="btn" data-act="share">📤 Compartilhar resumo</button><button class="btn primary" data-act="finish">🏁 Fechar o dia</button></div>`;
+    ${c.later ? `<p class="hint">Voltar depois: <b>${c.later}</b> casa(s), ${c.pkLater} pacote(s) — estão no fim da rota.</p>` : ''}
+    ${c.fail ? `<p class="hint">Não entregues: ${Object.entries(c.why).map(([k, v]) => `${REASONS[k]} <b>${v}</b>`).join(' · ')} pacote(s)</p>` : ''}
+    <div class="actions" style="margin-top:10px"><button class="btn" data-act="share">Compartilhar resumo</button><button class="btn primary" data-act="finish">Fechar o dia</button></div>`;
 
   renderEarnings();
   renderTop();
@@ -1399,8 +1402,8 @@ function closedDays() { // junta as rotas fechadas no mesmo dia (a meta vale par
   S.history.forEach(h => {
     const k = dayKey(h.at); const d = m.get(k) || {key: k, at: h.at, pk: 0, pkDone: 0, cost: 0, km: 0, cfg: h.pay || S.settings, ats: []};
     d.pk += h.pk; d.pkDone += h.pkDone; d.cost += h.cost || 0; d.km += h.km || 0; d.ats.push(h.at);
-    const bits = []; if (h.mins) bits.push(`⏱ ${Math.floor(h.mins / 60)}h${String(h.mins % 60).padStart(2, '0')}`); if (h.perStop) bits.push(`${fmt(h.perStop, 1)} min/parada`);
-    if (h.follow != null) bits.push(`seguiu ${Math.round(h.follow * 100)}% da ordem`); if (h.gpsN) bits.push(`📍 ${h.gpsN} casas pelo GPS`);
+    const bits = []; if (h.mins) bits.push(`${Math.floor(h.mins / 60)}h${String(h.mins % 60).padStart(2, '0')}`); if (h.perStop) bits.push(`${fmt(h.perStop, 1)} min/parada`);
+    if (h.follow != null) bits.push(`seguiu ${Math.round(h.follow * 100)}% da ordem`); if (h.gpsN) bits.push(`${h.gpsN} casas pelo GPS`);
     if (bits.length) d.info = bits.join(' · '); m.set(k, d);
   });
   return [...m.values()].map(d => ({...d, ...payFor(d.pk, d.pkDone, d.cfg)})).sort((a, b) => b.key.localeCompare(a.key));
@@ -1411,27 +1414,27 @@ const tot = arr => arr.reduce((a, d) => ({dias: a.dias + 1, pk: a.pk + d.pk, pkD
 const RANGES = {kmPerL: [3, 40, 'Consumo (km/L)'], fuelPrice: [1, 20, 'Preço do litro'], avgSpeed: [5, 90, 'Velocidade média'], minPerStop: [0.2, 30, 'Minutos por parada'],
   payBase: [0.1, 50, 'Valor normal'], payBonus: [0.1, 50, 'Valor com meta'], goalPct: [1, 99.9, 'Meta (%)']};
 const PAYLBL = {kmPerL: 'Consumo (km/L)', fuelPrice: 'Preço do litro', payBase: 'Valor normal', payBonus: 'Valor com meta', goalPct: 'Meta (%)'};
-const statsHtml = t => `<div class="grid2"><div class="stat"><b>${t.pkDone}</b><small>pct entregues</small></div><div class="stat"><b>${brl(t.bruto)}</b><small>bruto</small></div><div class="stat"><b>${brl(t.gas)}</b><small>gasolina</small></div><div class="stat" style="outline:2px solid var(--pri)"><b>${brl(t.bruto - t.gas)}</b><small>líquido</small></div></div>`;
+const statsHtml = t => `<div class="grid2"><div class="stat"><b>${t.pkDone}</b><small>pct entregues</small></div><div class="stat"><b>${brl(t.bruto)}</b><small>bruto</small></div><div class="stat"><b>${brl(t.gas)}</b><small>gasolina</small></div><div class="stat" style="outline:1px solid var(--tx)"><b>${brl(t.bruto - t.gas)}</b><small>líquido</small></div></div>`;
 function renderEarnings() {
   const D = closedDays(), today = dayKey(Date.now()), curQ = qKey(today), curM = today.slice(0, 7);
   const c = counts(), T = todayTotals(); // dia aberto: só o que ele acrescenta ao que já foi fechado hoje
   const live = c.pk ? {value: payFor(T.pk, T.pkDone, S.settings).value - (T.closed?.value || 0), cost: fuel(dayKm()).R} : null;
   const q = tot(D.filter(d => qKey(d.key) === curQ)), mo = tot(D.filter(d => d.key.startsWith(curM)));
-  $('#earnCard').innerHTML = `<h2>💰 Quinzena atual — ${qLabel(curQ)}</h2>${statsHtml(q)}
+  $('#earnCard').innerHTML = `<h2>Quinzena atual — ${qLabel(curQ)}</h2>${statsHtml(q)}
     <p class="hint">${q.dias} dia(s) fechado(s) · ${fmt(q.km)} km${live ? ` · <b>com hoje (aberto): ${brl(q.bruto + live.value)} bruto, ${brl(q.bruto + live.value - q.gas - live.cost)} líquido</b>` : ''}</p>
-    <h2 style="margin-top:14px">🗓️ Mês de ${MESES[+curM.slice(5) - 1]}</h2>${statsHtml(mo)}
+    <h2 style="margin-top:14px">Mês de ${MESES[+curM.slice(5) - 1]}</h2>${statsHtml(mo)}
     <p class="hint">${mo.dias} dia(s) · ${mo.pk ? fmt(mo.pkDone / mo.pk * 100, 1) : '0'}% entregue · ${fmt(mo.km)} km</p>`;
 
   const months = [...new Set(D.map(d => d.key.slice(0, 7)))];
-  $('#monthsCard').innerHTML = `<h2>📊 Todos os meses</h2>${months.length ? `<table class="tbl"><tr><th></th><th>Pct</th><th>Bruto</th><th>Gasol.</th><th>Líquido</th></tr>
+  $('#monthsCard').innerHTML = `<h2>Todos os meses</h2>${months.length ? `<table class="tbl"><tr><th></th><th>Pct</th><th>Bruto</th><th>Gasol.</th><th>Líquido</th></tr>
     ${months.map(mk => { const [y, m] = mk.split('-'), md = D.filter(d => d.key.startsWith(mk)), t = tot(md), q1 = tot(md.filter(d => +d.key.slice(8) <= 15)), q2 = tot(md.filter(d => +d.key.slice(8) > 15));
       const row = (label, t, bold) => `<tr${bold ? '' : ' style="color:var(--mut);font-size:12px"'}><td>${label}</td><td>${t.pkDone}</td><td>${fmt(t.bruto, 2)}</td><td>${fmt(t.gas, 2)}</td><td>${bold ? '<b>' : ''}${fmt(t.bruto - t.gas, 2)}${bold ? '</b>' : ''}</td></tr>`;
       return row(`<b>${MESES[m - 1].slice(0, 3)}/${y.slice(2)}</b>`, t, true) + row('&nbsp;1ª quinz.', q1) + row('&nbsp;2ª quinz.', q2); }).join('')}
     </table><p class="hint">Valores em R$. Bruto = pacotes entregues × valor do dia.</p>` : '<div class="empty">Ao fechar o dia, os ganhos ficam salvos aqui.</div>'}`;
 
   const semBackup = D.length >= 3 && (!S.lastBackup || Date.now() - S.lastBackup > 7 * 864e5);
-  $('#histCard').innerHTML = `<h2>📅 Dias fechados</h2>${semBackup ? `<p class="hint" style="color:var(--warn);margin:0 0 8px">💾 Faça um backup do seu histórico (Ajustes → Backup). Se limpar os dados do navegador, ele se perde.</p>` : ''}${D.length ? `<div class="list">${D.slice(0, 62).map(d => `
-    <div class="item"><div class="tx"><div><b>${new Date(d.at).toLocaleDateString('pt-BR', {weekday: 'short', day: '2-digit', month: '2-digit'})}</b> · ${d.pkDone}/${d.pk} pct (${fmt(d.rate * 100, 1)}%) · ${brl(d.unit)}${d.bonus ? ' ✅' : ''}</div>
+  $('#histCard').innerHTML = `<h2>Dias fechados</h2>${semBackup ? `<p class="hint" style="color:var(--warn);margin:0 0 8px">Faça um backup do seu histórico (Ajustes → Backup). Se limpar os dados do navegador, ele se perde.</p>` : ''}${D.length ? `<div class="list">${D.slice(0, 62).map(d => `
+    <div class="item"><div class="tx"><div><b>${new Date(d.at).toLocaleDateString('pt-BR', {weekday: 'short', day: '2-digit', month: '2-digit'})}</b> · ${d.pkDone}/${d.pk} pct (${fmt(d.rate * 100, 1)}%) · ${brl(d.unit)}${d.bonus ? ' ' : ''}</div>
       <div class="sub">Bruto ${brl(d.value)} · gasolina ${brl(d.cost)} · <b style="color:var(--tx)">líquido ${brl(d.value - d.cost)}</b></div>
       ${d.info ? `<div class="sub">${d.info}</div>` : ''}</div>
       <button class="btn small" data-act="hist-del" data-key="${d.key}">✕</button></div>`).join('')}</div>` : '<div class="empty">Nenhum dia fechado ainda.</div>'}`;
@@ -1477,18 +1480,18 @@ function learnFreq(stops) {
 function renderTop() {
   const F = S.freq || {h: {}, r: {}};
   const R = Object.values(F.r).sort((a, b) => b.pk - a.pk).slice(0, 15), H = Object.values(F.h).sort((a, b) => b.pk - a.pk || b.n - a.n).slice(0, 15);
-  $('#topCard').innerHTML = `<h2>⭐ Ruas mais entregues</h2>${R.length ? `<table class="tbl"><tr><th>Rua</th><th>Dias</th><th>Pct</th></tr>${R.map(r => `<tr><td>${esc(r.name)}${r.bairro ? ` <small style="color:var(--mut)">${esc(r.bairro)}</small>` : ''}</td><td>${r.n}</td><td><b>${r.pk}</b></td></tr>`).join('')}</table>` : '<div class="empty">Aparece depois do primeiro dia fechado.</div>'}
-    <h2 style="margin-top:14px">🏠 Casas mais entregues</h2>${H.length ? `<table class="tbl"><tr><th>Casa</th><th>Vezes</th><th>Pct</th></tr>${H.map(h => `<tr><td>${esc(h.raw)}</td><td>${h.n}</td><td><b>${h.pk}</b></td></tr>`).join('')}</table>
+  $('#topCard').innerHTML = `<h2>Ruas mais entregues</h2>${R.length ? `<table class="tbl"><tr><th>Rua</th><th>Dias</th><th>Pct</th></tr>${R.map(r => `<tr><td>${esc(r.name)}${r.bairro ? ` <small style="color:var(--mut)">${esc(r.bairro)}</small>` : ''}</td><td>${r.n}</td><td><b>${r.pk}</b></td></tr>`).join('')}</table>` : '<div class="empty">Aparece depois do primeiro dia fechado.</div>'}
+    <h2 style="margin-top:14px">Casas mais entregues</h2>${H.length ? `<table class="tbl"><tr><th>Casa</th><th>Vezes</th><th>Pct</th></tr>${H.map(h => `<tr><td>${esc(h.raw)}</td><td>${h.n}</td><td><b>${h.pk}</b></td></tr>`).join('')}</table>
     <p class="hint">Essas casas aparecem como sugestão ao digitar e já entram no mapa na hora, sem precisar procurar de novo.</p>` : ''}`;
 }
 
-const THEMES = {auto: '📱 Automático', light: '☀️ Claro', dark: '🌙 Escuro'};
+const THEMES = {dark: 'Escuro', light: 'Claro', auto: 'Automático'};
 const mqLight = matchMedia('(prefers-color-scheme: light)');
 function applyTheme() {
-  const t = S.settings.theme || 'auto', r = t === 'auto' ? (mqLight.matches ? 'light' : 'dark') : t;
+  const t = S.settings.theme || 'dark', r = t === 'auto' ? (mqLight.matches ? 'light' : 'dark') : t;
   document.documentElement.dataset.theme = r;
-  document.querySelector('meta[name=theme-color]').content = r === 'light' ? '#ffffff' : '#0b1220';
-  const b = $('#themeBtn'); if (b) { b.textContent = r === 'light' ? '🌙' : '☀️'; b.title = r === 'light' ? 'Mudar para escuro' : 'Mudar para claro'; }
+  document.querySelector('meta[name=theme-color]').content = r === 'light' ? '#ffffff' : '#000000';
+  const b = $('#themeBtn'); if (b) { b.innerHTML = r === 'light' ? ICON_MOON : ICON_SUN; b.title = r === 'light' ? 'Mudar para escuro' : 'Mudar para claro'; }
   const c = $('#themeChips'); if (c) c.innerHTML = Object.entries(THEMES).map(([k, v]) => `<button class="chip ${t === k ? 'on' : ''}" data-act="theme-set" data-theme="${k}">${v}</button>`).join('');
 }
 mqLight.addEventListener?.('change', () => { if ((S.settings.theme || 'auto') === 'auto') applyTheme(); });
@@ -1499,7 +1502,7 @@ async function backupOut() {
   try {
     if (navigator.canShare?.({files: [file]})) await navigator.share({files: [file], title: 'Backup RotaFácil'});
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
-    S.lastBackup = Date.now(); saveNow(); renderSettings(); toast('💾 Backup feito ✔');
+    S.lastBackup = Date.now(); saveNow(); renderSettings(); toast('Backup feito ');
   } catch (e) { if (e?.name !== 'AbortError') toast('Não consegui fazer o backup. Tente de novo.'); }
 }
 async function backupIn(file) {
@@ -1515,13 +1518,13 @@ async function backupIn(file) {
     if (G.minPerStop && !F.minPerStop) F.minPerStop = G.minPerStop;
     S.pins = {...(d.pins || {}), ...(S.pins || {})};
     if (d.settings) for (const k of ['kmPerL', 'fuelPrice', 'payBase', 'payBonus', 'goalPct']) if (d.settings[k] != null) S.settings[k] = d.settings[k];
-    if (!saveArchive()) return alert('⚠️ Memória do celular cheia: não consegui restaurar.');
-    saveNow(); renderAll(); toast(`📥 Backup restaurado: ${S.history.length} rota(s) no histórico ✔`, 3500);
+    if (!saveArchive()) return alert('Memória do celular cheia: não consegui restaurar.');
+    saveNow(); renderAll(); toast(`Backup restaurado: ${S.history.length} rota(s) no histórico `, 3500);
   } catch (e) { toast('Não consegui ler o backup. O arquivo está inteiro?'); }
 }
 function renderSettings() {
   const st = S.settings; applyTheme();
-  const bi = $('#backupInfo'); if (bi) { const dd = S.lastBackup ? Math.floor((Date.now() - S.lastBackup) / 864e5) : null; bi.textContent = dd == null ? 'Você ainda não fez nenhum backup.' : dd === 0 ? 'Último backup: hoje ✔' : `Último backup: há ${dd} dia(s)${dd >= 7 ? ' — faça outro' : ''}`; }
+  const bi = $('#backupInfo'); if (bi) { const dd = S.lastBackup ? Math.floor((Date.now() - S.lastBackup) / 864e5) : null; bi.textContent = dd == null ? 'Você ainda não fez nenhum backup.' : dd === 0 ? 'Último backup: hoje ' : `Último backup: há ${dd} dia(s)${dd >= 7 ? ' — faça outro' : ''}`; }
   ['kmPerL', 'fuelPrice', 'avgSpeed', 'minPerStop', 'payBase', 'payBonus', 'goalPct'].forEach(id => { if (document.activeElement !== $('#' + id)) $('#' + id).value = typeof st[id] === 'number' ? String(st[id]).replace('.', ',') : st[id]; });
   $('#regions').value = String(st.regions); $('#roundTrip').checked = !!st.roundTrip; $('#useRoads').checked = !!st.useRoads; $('#learnGps').checked = st.learnGps !== false; $('#proxVoice').checked = st.proxVoice !== false; $('#proxDist').value = String(st.proxDist || 40);
 }
@@ -1568,7 +1571,7 @@ async function proxStart(byNav = false) {
   PX.on = true; PX.byNav = byNav; if (!byNav) { S.settings.proxOn = true; saveNow(); }
   unlockSound();
   gpsSub(proxPos);
-  renderProx(); if (!byNav) toast('📡 Aviso de pacote por perto ligado');
+  renderProx(); if (!byNav) toast('Aviso de pacote por perto ligado');
   try { if ('wakeLock' in navigator && !PX.wake) PX.wake = await navigator.wakeLock.request('screen'); } catch (e) {}
 }
 function proxStop(keepSetting = false) {
@@ -1627,23 +1630,23 @@ function proxAlert(kind, s, dist, list) {
   if (kind === 'house' && list.length > 1) {
     const tot = list.reduce((a, x) => a + pkCount(x), 0);
     box.className = 'at-house';
-    box.innerHTML = `<div class="pt">📦 ${list.length} casas com pacote aqui · ${tot} pct</div>
-      ${list.map(x => `<div class="row" style="margin-top:8px"><div style="min-width:0"><div class="pa" style="font-size:16px;margin:0">${esc(x.raw)}</div><div class="pk">${pkCount(x) > 1 ? `⚠️ ${pkCount(x)} PACOTES` : '1 pacote'}${x.order ? ` · parada ${x.order}` : ''}</div></div>
-        <button class="btn small primary" style="flex:0 0 auto" data-act="prox-done" data-id="${x.id}">✅ Entregue</button></div>`).join('')}
+    box.innerHTML = `<div class="pt">${list.length} casas com pacote aqui · ${tot} pct</div>
+      ${list.map(x => `<div class="row" style="margin-top:8px"><div style="min-width:0"><div class="pa" style="font-size:16px;margin:0">${esc(x.raw)}</div><div class="pk">${pkCount(x) > 1 ? `${pkCount(x)} PACOTES` : '1 pacote'}${x.order ? ` · parada ${x.order}` : ''}</div></div>
+        <button class="btn small ok" style="flex:0 0 auto" data-act="prox-done" data-id="${x.id}">Entregue</button></div>`).join('')}
       <button class="btn block" style="margin-top:10px" data-act="prox-close">Fechar</button>`;
     say(`Atenção, ${list.length} casas com pacote aqui. ${list.map(x => x.raw.replace(/,/g, ' ')).join('. ')}.`);
   } else if (kind === 'house') {
     box.className = 'at-house';
-    box.innerHTML = `<div class="pt">📦 Pacote aqui · ${Math.round(dist)} m${s.order ? ` · parada ${s.order}` : ''}${s.region != null ? ` · região ${LET[s.region]}` : ''}</div>
-      <div class="pa">${esc(s.raw)}</div><div class="pk">${n > 1 ? `⚠️ ${n} PACOTES nesta casa` : '1 pacote'}</div>
-      <div class="grid2"><button class="btn primary" data-act="prox-done" data-id="${s.id}">✅ Entregar agora</button><button class="btn" data-act="prox-close">Fechar</button></div>`;
+    box.innerHTML = `<div class="pt">Pacote aqui · ${Math.round(dist)} m${s.order ? ` · parada ${s.order}` : ''}${s.region != null ? ` · região ${LET[s.region]}` : ''}</div>
+      <div class="pa">${esc(s.raw)}</div><div class="pk">${n > 1 ? `${n} PACOTES nesta casa` : '1 pacote'}</div>
+      <div class="grid2"><button class="btn ok" data-act="prox-done" data-id="${s.id}">Entregar agora</button><button class="btn" data-act="prox-close">Fechar</button></div>`;
     say(`Pacote aqui. ${s.raw.replace(/,/g, ' ')}. ${n > 1 ? n + ' pacotes' : 'um pacote'}.`);
   } else {
     const tot = list.reduce((a, x) => a + pkCount(x), 0), nums = list.map(x => x.number).filter(x => x && x !== 's/n').slice(0, 6);
     box.className = '';
-    box.innerHTML = `<div class="pt">🛣️ Rua com entrega</div><div class="pa">${esc(s.street || streetText(s.raw))}</div>
+    box.innerHTML = `<div class="pt">Rua com entrega</div><div class="pa">${esc(s.street || streetText(s.raw))}</div>
       <div class="pk">${tot} pacote${tot > 1 ? 's' : ''} em ${list.length} casa${list.length > 1 ? 's' : ''}${nums.length ? ` · nº ${nums.join(', ')}` : ''}</div>
-      <div class="grid2"><button class="btn" data-act="prox-map" data-id="${s.id}">🗺️ Ver no mapa</button><button class="btn" data-act="prox-close">Fechar</button></div>`;
+      <div class="grid2"><button class="btn" data-act="prox-map" data-id="${s.id}">Ver no mapa</button><button class="btn" data-act="prox-close">Fechar</button></div>`;
     say(`Atenção. ${s.street || ''} tem ${tot} ${tot > 1 ? 'pacotes' : 'pacote'}${nums.length ? (nums.length > 1 ? ', números ' : ', número ') + nums.join(', ') : ''}.`);
   }
   box.hidden = false; clearTimeout(PX.hideT); PX.hideT = setTimeout(() => { box.hidden = true; }, 30000);
@@ -1663,7 +1666,7 @@ function initMap() {
       s.lat = ll.lat; s.lng = ll.lng; s.geo = 'manual'; delete s.netErr;
       S.pins[s.key] = ll; saveArchive(); // lembra para os próximos dias (fica junto do histórico, não no cache)
       if (pickMode === 'wrong') { s.status = 'pending'; delete s.reason; s.later = (s.later || 0) + 1; }
-      toast(pickMode === 'wrong' ? '📌 Local corrigido — a casa vai para o fim da rota' : `📌 Local marcado ✔${S.route && moved > 300 ? ' · otimize de novo para encaixar na rota' : ''}`, 3500);
+      toast(pickMode === 'wrong' ? 'Local corrigido — a casa vai para o fim da rota' : `Local marcado ${S.route && moved > 300 ? ' · otimize de novo para encaixar na rota' : ''}`, 3500);
     } }
     pickFor = null; pickMode = null; $('#pickbar').style.display = 'none'; saveNow(); renderAll();
   });
@@ -1681,13 +1684,13 @@ function renderMap(fit) {
     routeStops().forEach(s => pts.push([s.lat, s.lng])); L.polyline(pts, {color: '#1d4ed8', weight: 4, dashArray: '8 8', opacity: .9}).addTo(layer);
   }
   const st = S.settings.start;
-  if (st) { L.marker([st.lat, st.lng], {icon: L.divIcon({className: '', html: '<div class="start-pin">🏁</div>', iconSize: [26, 26], iconAnchor: [13, 13]})}).addTo(layer).bindPopup('Ponto de partida'); bounds.push([st.lat, st.lng]); }
+  if (st) { L.marker([st.lat, st.lng], {icon: L.divIcon({className: '', html: '<div class="start-pin">P</div>', iconSize: [26, 26], iconAnchor: [13, 13]})}).addTo(layer).bindPopup('Ponto de partida'); bounds.push([st.lat, st.lng]); }
   S.stops.filter(s => s.lat != null).forEach(s => {
     const n = pkCount(s), col = s.region != null ? RCOL[s.region % 8] : '#334155';
-    const html = `<div style="position:relative"><div class="pin ${s.status === 'done' ? 'done' : ''}" style="background:${col}"><i>${s.status === 'done' ? '✓' : s.status === 'fail' ? '✕' : s.later ? '🔁' : (s.order ?? '•')}</i></div>${n > 1 ? `<span class="pin-b">${n}</span>` : ''}</div>`;
+    const html = `<div style="position:relative"><div class="pin ${s.status === 'done' ? 'done' : ''}" style="background:${col}"><i>${s.status === 'done' ? '✓' : s.status === 'fail' ? '✕' : s.later ? '↺' : (s.order ?? '•')}</i></div>${n > 1 ? `<span class="pin-b">${n}</span>` : ''}</div>`;
     const m = L.marker([s.lat, s.lng], {icon: L.divIcon({className: '', html, iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -28]})}).addTo(layer);
     m.bindPopup(`<b>${s.order ? s.order + '. ' : ''}${s.region != null ? 'Região ' + LET[s.region] : ''}</b>${whyTag(s)}<br>${esc(s.raw)}<br><b>${n} pacote${n > 1 ? 's' : ''}</b><br>
-      ${s.status === 'pending' ? `<button class="btn small primary" data-act="done" data-id="${s.id}">✅ Entregue</button> <button class="btn small bad" data-act="fail" data-id="${s.id}">❌</button>` : `<button class="btn small" data-act="undo" data-id="${s.id}">Desfazer</button>`}
+      ${s.status === 'pending' ? `<button class="btn small ok" data-act="done" data-id="${s.id}">Entregue</button> <button class="btn small bad" data-act="fail" data-id="${s.id}"></button>` : `<button class="btn small" data-act="undo" data-id="${s.id}">Desfazer</button>`}
       <a class="btn small" href="${wazeUrl(s)}" target="_blank" rel="noopener">Waze</a> <button class="btn small" data-act="pick" data-id="${s.id}">Mover</button>`);
     bounds.push([s.lat, s.lng]);
   });
@@ -1698,7 +1701,7 @@ function renderMap(fit) {
     H.forEach(h => {
       const col = h.n >= 10 ? '#ef4444' : h.n >= 4 ? '#f59e0b' : '#22c55e';
       L.circleMarker([h.lat, h.lng], {radius: Math.min(14, 4 + Math.sqrt(h.pk) * 2), color: '#fff', weight: 1, fillColor: col, fillOpacity: .75}).addTo(layer)
-        .bindPopup(`<b>${esc(h.raw)}</b><br>${h.pk} pct em ${h.n} dia(s)${h.src === 'gps' ? '<br>📍 posição medida pelo GPS' : ''}`);
+        .bindPopup(`<b>${esc(h.raw)}</b><br>${h.pk} pct em ${h.n} dia(s)${h.src === 'gps' ? '<br>posição medida pelo GPS' : ''}`);
       if (!bounds.length || fit) bounds.push([h.lat, h.lng]);
     });
     $('#legend').innerHTML = `<span class="chip" style="background:#22c55e;color:#04210f">1–3 dias</span><span class="chip" style="background:#f59e0b;color:#2a1800">4–9 dias</span><span class="chip" style="background:#ef4444;color:#fff">10+ dias</span><span class="hint">${H.length} casas no histórico · tamanho = pacotes</span>`;
@@ -1713,7 +1716,7 @@ function startPick(id, label, mode) {
 /* ---------------- Fechar o dia / compartilhar ---------------- */
 function summaryText(rk = realKm()) {
   const c = counts(), f = fuel(rk.km), G = S.route ? groupRoute() : [];
-  return `📦 Resumo de entregas — ${new Date().toLocaleDateString('pt-BR')}
+  return `Resumo de entregas — ${new Date().toLocaleDateString('pt-BR')}
 Pacotes: ${c.pkDone} entregues de ${c.pk} (${c.pkFail} não entregues)${c.fail ? '\nMotivos: ' + Object.entries(c.why).map(([k, v]) => `${REASONS[k]}: ${v}`).join(', ') : ''}${c.later ? `\nPara voltar depois: ${c.pkLater}` : ''}
 Casas: ${c.done}/${c.stops}
 Km da rota: ${fmt(rk.km)}
@@ -1738,7 +1741,7 @@ function finishDay() {
     const ids = new Set(S.stops.filter(x => x.demo).map(x => x.id)); S.stops = S.stops.filter(x => !x.demo); if (S.route) S.route.ids = S.route.ids.filter(id => !ids.has(id));
   }
   const st = S.settings;
-  for (const k of Object.keys(PAYLBL)) { const lim = RANGES[k]; if (!(+st[k] >= lim[0] && +st[k] <= lim[1])) return toast(`⚠️ Confira em Ajustes: valor inválido em "${PAYLBL[k]}"`, 4500); }
+  for (const k of Object.keys(PAYLBL)) { const lim = RANGES[k]; if (!(+st[k] >= lim[0] && +st[k] <= lim[1])) return toast(`Confira em Ajustes: valor inválido em "${PAYLBL[k]}"`, 4500); }
   const c = counts();
   let rk = realKm();
   if (!S.route) { // não otimizou: estima o km pelas entregas feitas (linha reta × 1,35)
@@ -1759,12 +1762,12 @@ function finishDay() {
   learnFreq(S.stops);
   if (!saveArchive()) {
     S.history = undo.history; S.freq = JSON.parse(undo.freq);
-    alert('⚠️ Não consegui salvar o dia: a memória do celular está cheia.\n\nSuas paradas continuam aqui. Faça um backup em Ajustes e apague dias antigos do histórico, depois feche o dia de novo.');
+    alert('Não consegui salvar o dia: a memória do celular está cheia.\n\nSuas paradas continuam aqui. Faça um backup em Ajustes e apague dias antigos do histórico, depois feche o dia de novo.');
     return;
   }
   S.lastSummary = summary;
   S.stops = []; S.route = null; S.kmPrev = 0;
-  saveNow(); renderAll(); toast('Dia fechado e salvo ✔');
+  saveNow(); renderAll(); toast('Dia fechado e salvo ');
 }
 
 /* ---------------- Dados de teste ---------------- */
@@ -1800,8 +1803,8 @@ function setStatus(id, status, reason) {
   if (status === 'fail') s.reason = reason || 'other'; else delete s.reason;
   if (status !== 'pending') delete s.later;
   saveNow(); map?.closePopup(); closeSheet(); renderAll();
-  if (status === 'done') { const n = pkCount(s); toast(n > 1 ? `✅ ${n} pacotes entregues` : '✅ Entregue'); navigator.vibrate?.(40); if (S.settings.learnGps !== false) captureGps(s); }
-  if (status === 'fail') toast(`❌ ${REASONS[s.reason]}`);
+  if (status === 'done') { const n = pkCount(s); toast(n > 1 ? `${n} pacotes entregues` : 'Entregue'); navigator.vibrate?.(40); if (S.settings.learnGps !== false) captureGps(s); }
+  if (status === 'fail') toast(`${REASONS[s.reason]}`);
   if (NV.on && NV.stop && NV.stop.id === id && status !== 'pending') navNext(); else if (NV.on) { navDraw(); navPanel(); }
 }
 function captureGps(s) { // a posição do celular na hora da entrega ensina onde a casa fica de verdade
@@ -1839,7 +1842,7 @@ function stepText(st) {
     default: return st.mod === 'uturn' ? `Faça o retorno${na}` : st.mod === 'straight' || !st.mod ? `Siga em frente${na}` : `Vire ${d}${na}`;
   }
 }
-const stepArrow = st => st.type === 'arrive' ? '🏁' : (st.type === 'roundabout' || st.type === 'rotary') ? '⟳' : (ARROWS[st.mod] || '↑');
+const stepArrow = st => st.type === 'arrive' ? '●' : (st.type === 'roundabout' || st.type === 'rotary') ? '⟳' : (ARROWS[st.mod] || '↑');
 const fmtD = m => m >= 1000 ? `${fmt(m / 1000, 1)} km` : `${Math.max(10, Math.round(m / 10) * 10)} m`;
 const sayD = m => m >= 1000 ? `${fmt(m / 1000, 1).replace(',0', '')} quilômetros` : `${Math.max(50, Math.round(m / 50) * 50)} metros`;
 function navSay(txt) { NV.log.push(txt); if (!NV.mute) say(txt); }
@@ -1863,7 +1866,7 @@ function navDraw() {
   if (NV.route) { L.polyline(NV.route.geom, {color: '#fff', weight: 10, opacity: .9}).addTo(NV.layer); L.polyline(NV.route.geom, {color: '#2563eb', weight: 7}).addTo(NV.layer); }
   else if (NV.here && NV.stop) L.polyline([[NV.here.lat, NV.here.lng], [NV.stop.lat, NV.stop.lng]], {color: '#2563eb', weight: 5, dashArray: '10 10'}).addTo(NV.layer);
   if (NV.stop) { const n = pkCount(NV.stop);
-    L.marker([NV.stop.lat, NV.stop.lng], {zIndexOffset: 900, icon: L.divIcon({className: '', html: `<div style="position:relative"><div class="pin" style="background:${RCOL[(NV.stop.region ?? 0) % 8]};width:38px;height:38px"><i style="font-size:13px">${NV.stop.order ?? '📦'}</i></div>${n > 1 ? `<span class="pin-b">${n}</span>` : ''}</div>`, iconSize: [38, 38], iconAnchor: [19, 38]})}).addTo(NV.layer); }
+    L.marker([NV.stop.lat, NV.stop.lng], {zIndexOffset: 900, icon: L.divIcon({className: '', html: `<div style="position:relative"><div class="pin" style="background:${RCOL[(NV.stop.region ?? 0) % 8]};width:38px;height:38px"><i style="font-size:13px">${NV.stop.order ?? ''}</i></div>${n > 1 ? `<span class="pin-b">${n}</span>` : ''}</div>`, iconSize: [38, 38], iconAnchor: [19, 38]})}).addTo(NV.layer); }
 }
 function navMeIcon() { return L.divIcon({className: '', iconSize: [34, 34], iconAnchor: [17, 17], html: `<div class="nav-me" style="transform:rotate(${NV.heading}deg)"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M12 2 L20 21 L12 16.5 L4 21 Z" fill="#2563eb" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div>`}); }
 function bearing(a, b) { const t = Math.PI / 180, y = Math.sin((b.lng - a.lng) * t) * Math.cos(b.lat * t), x = Math.cos(a.lat * t) * Math.sin(b.lat * t) - Math.sin(a.lat * t) * Math.cos(b.lat * t) * Math.cos((b.lng - a.lng) * t); return (Math.atan2(y, x) / t + 360) % 360; }
@@ -1878,21 +1881,21 @@ function navPanel() {
     top = `<div class="ar">${stepArrow(step)}</div><div style="min-width:0"><div class="ds">${fmtD(dist)}</div><div class="ins">${esc(stepText(step))}</div>${after && after.type !== 'arrive' ? `<div class="then">Depois: ${esc(stepText(after))}</div>` : ''}</div>`;
   } else if (NV.here) {
     const b = bearing(NV.here, st), rel = ((b - NV.heading) + 360) % 360;
-    top = `<div class="ar" style="transform:rotate(${rel}deg)">↑</div><div><div class="ds">${fmtD(dStop)}</div><div class="ins">Siga na direção ${CARD[Math.round(b / 45) % 8]}</div><div class="then">${NV.routing ? 'Calculando o caminho pelas ruas…' : '📶 Sem sinal: seta aponta para a casa'}</div></div>`;
-  } else top = `<div class="ar">📡</div><div><div class="ins">Procurando o GPS…</div><div class="then">Deixe a localização ligada</div></div>`;
+    top = `<div class="ar" style="transform:rotate(${rel}deg)">↑</div><div><div class="ds">${fmtD(dStop)}</div><div class="ins">Siga na direção ${CARD[Math.round(b / 45) % 8]}</div><div class="then">${NV.routing ? 'Calculando o caminho pelas ruas…' : 'Sem sinal: seta aponta para a casa'}</div></div>`;
+  } else top = `<div class="ar">…</div><div><div class="ins">Procurando o GPS…</div><div class="then">Deixe a localização ligada</div></div>`;
   $('#navTop').innerHTML = top;
   const rem = NV.route ? Math.max(0, NV.total - NV.pos) : dStop, n = pkCount(st), left = proxPending().length;
   const eta = rem != null ? Math.max(1, Math.round(rem / 1000 / Math.max(10, +S.settings.avgSpeed || 25) * 60)) : null;
-  const bot = $('#navBot'), metaTxt = `${n > 1 ? `⚠️ ${n} PACOTES` : '1 pacote'}${rem != null && !NV.arrived ? ` · ${fmtD(rem)} · ${eta} min` : ''}`, bkey = st.id + '|' + NV.arrived + '|' + left;
-  $('#navMute').textContent = NV.mute ? '🔇' : '🔊';
+  const bot = $('#navBot'), metaTxt = `${n > 1 ? `${n} PACOTES` : '1 pacote'}${rem != null && !NV.arrived ? ` · ${fmtD(rem)} · ${eta} min` : ''}`, bkey = st.id + '|' + NV.arrived + '|' + left;
+  $('#navMute').innerHTML = NV.mute ? ICON_MUTE : ICON_SPK;
   if (bot.dataset.k === bkey) { const m = $('#navMeta'); if (m) m.textContent = metaTxt; return; }
   bot.dataset.k = bkey; bot.className = NV.arrived ? 'arrived' : '';
   bot.innerHTML = `<div class="row" style="align-items:flex-start"><div style="min-width:0">
-      <div class="meta">${NV.arrived ? '🏁 VOCÊ CHEGOU' : `Parada ${st.order ?? '–'}${st.region != null ? ` · região ${LET[st.region]}` : ''} · faltam ${left}`}</div>
+      <div class="meta">${NV.arrived ? 'VOCÊ CHEGOU' : `Parada ${st.order ?? '–'}${st.region != null ? ` · região ${LET[st.region]}` : ''} · faltam ${left}`}</div>
       <div class="dest">${esc(st.raw)}</div>
       <div class="meta" style="color:var(--pktx);font-weight:700" id="navMeta">${metaTxt}</div></div>
-      <button class="btn small" style="flex:0 0 auto" data-act="nav-stop">✖ Sair</button></div>
-    <div class="grid2" style="margin-top:8px"><button class="btn primary" data-act="nav-done" data-id="${st.id}">✅ Entregue</button><button class="btn bad" data-act="fail" data-id="${st.id}">❌ Não entregue</button></div>
+      <button class="btn small" style="flex:0 0 auto" data-act="nav-stop">Sair</button></div>
+    <div class="grid2" style="margin-top:8px"><button class="btn ok" data-act="nav-done" data-id="${st.id}">Entregue</button><button class="btn bad" data-act="fail" data-id="${st.id}">Não entregue</button></div>
     <a class="btn small block" style="margin-top:6px" href="${wazeUrl(st)}" target="_blank" rel="noopener">Abrir esta parada no Waze</a>`;
 }
 async function navGo() { // calcula o caminho pelas ruas até a parada atual
@@ -1984,7 +1987,7 @@ function navStop() {
 function navNext() { // depois de entregar (ou adiar/falhar) a parada atual, segue para a próxima
   if (!NV.on) return;
   const nx = nextStop();
-  if (!nx) { navSay('Todas as entregas concluídas. Bom trabalho!'); toast('🎉 Todas as paradas concluídas'); return navStop(); }
+  if (!nx) { navSay('Todas as entregas concluídas. Bom trabalho!'); toast('Todas as paradas concluídas'); return navStop(); }
   Object.assign(NV, {stop: nx, route: null, arrived: false, spoken: {}, follow: true, off: 0});
   navDraw(); navPanel();
   navGo().then(() => { const n = pkCount(nx); navSay(`Próxima parada: ${nx.raw.replace(/,/g, '')}, ${n > 1 ? n + ' pacotes' : 'um pacote'}${NV.route ? `, ${sayD(NV.total)}. ${stepText(NV.route.steps[0])}` : ''}.`); });
@@ -1999,12 +2002,12 @@ function openStartSheet(avisos = '') {
   const nx = nextStop(); if (!nx) return;
   const pend = pendingOrdered(), pk = pend.reduce((a, s) => a + pkCount(s), 0), mins = Math.round(estMinutes()), n = pkCount(nx);
   const started = S.stops.some(s => s.status !== 'pending');
-  $('#sheet').innerHTML = `<h3>✅ Rota pronta</h3>
+  $('#sheet').innerHTML = `<h3>Rota pronta</h3>
     <div class="grid3" style="margin:10px 0"><div class="stat"><b>${pend.length}</b><small>paradas</small></div><div class="stat"><b>${pk}</b><small>pacotes</small></div><div class="stat"><b>${fmt(planKm())}</b><small>km</small></div></div>
-    ${avisos ? `<div class="hint" style="margin:0 0 6px;color:var(--warn)">${esc(avisos)}</div>` : ''}<div class="hint" style="margin:0 0 4px">⏱ cerca de ${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')} · ⛽ ${brl(fuel(planKm()).R)} de gasolina</div>
+    ${avisos ? `<div class="hint" style="margin:0 0 6px;color:var(--warn)">${esc(avisos)}</div>` : ''}<div class="hint" style="margin:0 0 4px">cerca de ${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')} · ${brl(fuel(planKm()).R)} de gasolina</div>
     <div class="item" style="margin-top:8px"><span class="reg" style="background:${RCOL[(nx.region ?? 0) % 8]}">${LET[nx.region ?? 0]}</span>
-      <div class="tx"><div class="sub">${started ? 'Próxima parada' : 'Primeira parada'}</div><div><b>${esc(nx.raw)}</b></div><div class="sub" style="color:var(--pktx)">${n > 1 ? `⚠️ ${n} pacotes` : '1 pacote'}</div></div></div>
-    <button class="btn primary block" style="margin-top:12px;font-size:18px;min-height:58px" data-act="nav-start" data-id="${nx.id}">▶️ ${started ? 'Continuar rota' : 'Iniciar rota'}</button>
+      <div class="tx"><div class="sub">${started ? 'Próxima parada' : 'Primeira parada'}</div><div><b>${esc(nx.raw)}</b></div><div class="sub" style="color:var(--pktx)">${n > 1 ? `${n} pacotes` : '1 pacote'}</div></div></div>
+    <button class="btn primary block" style="margin-top:12px;font-size:18px;min-height:58px" data-act="nav-start" data-id="${nx.id}">${started ? 'Continuar rota' : 'Iniciar rota'}</button>
     <button class="btn block" style="margin-top:8px" data-act="sheet-close">Ver a lista primeiro</button>`;
   $('#sheetBg').classList.add('show');
 }
@@ -2015,24 +2018,24 @@ function openFail(id) {
   const s = S.stops.find(x => x.id === id); if (!s) return;
   map?.closePopup(); const n = pkCount(s);
   $('#sheet').innerHTML = `<h3>Não entregue</h3><div class="hint" style="margin:0 0 6px">${esc(s.raw)} · ${n} pacote${n > 1 ? 's' : ''}</div>
-    <button class="opt" data-act="later" data-id="${id}"><span>🔁</span><div>Voltar depois<small>Continua pendente e vai para o fim da rota</small></div></button>
-    <button class="opt" data-act="wrongaddr" data-id="${id}"><span>📍</span><div>Endereço errado<small>Corrija o endereço ou marque como não entregue</small></div></button>
-    <button class="opt" data-act="failwhy" data-why="absent" data-id="${id}"><span>🚪</span><div>Ninguém em casa<small>Não entregue</small></div></button>
-    <button class="opt" data-act="failwhy" data-why="refused" data-id="${id}"><span>🙅</span><div>Recusado<small>Não entregue</small></div></button>
-    <button class="opt" data-act="failwhy" data-why="other" data-id="${id}"><span>❌</span><div>Outro motivo<small>Não entregue</small></div></button>
+    <button class="opt" data-act="later" data-id="${id}"><div>Voltar depois<small>Continua pendente e vai para o fim da rota</small></div></button>
+    <button class="opt" data-act="wrongaddr" data-id="${id}"><div>Endereço errado<small>Corrija o endereço ou marque como não entregue</small></div></button>
+    <button class="opt" data-act="failwhy" data-why="absent" data-id="${id}"><div>Ninguém em casa<small>Não entregue</small></div></button>
+    <button class="opt" data-act="failwhy" data-why="refused" data-id="${id}"><div>Recusado<small>Não entregue</small></div></button>
+    <button class="opt" data-act="failwhy" data-why="other" data-id="${id}"><div>Outro motivo<small>Não entregue</small></div></button>
     <button class="btn block" style="margin-top:12px" data-act="sheet-close">Cancelar</button>`;
   $('#sheetBg').classList.add('show');
 }
 function later(id) {
   const s = S.stops.find(x => x.id === id); if (!s) return;
   s.status = 'pending'; delete s.reason; s.later = (s.later || 0) + 1;
-  saveNow(); closeSheet(); renderAll(); toast('🔁 Vai para o fim da rota');
+  saveNow(); closeSheet(); renderAll(); toast('Vai para o fim da rota');
   if (NV.on && NV.stop && NV.stop.id === id) navNext();
 }
 function openEdit(id, mode = 'edit') {
   const s = S.stops.find(x => x.id === id); if (!s) return;
   map?.closePopup(); const wrong = mode === 'wrong';
-  $('#sheet').innerHTML = `<h3>${wrong ? '📍 Endereço errado' : '✏️ Editar parada'}</h3>
+  $('#sheet').innerHTML = `<h3>${wrong ? 'Endereço errado' : 'Editar parada'}</h3>
     <div class="hint" style="margin:0 0 6px">${wrong ? 'Digite o endereço certo: a casa vai para o fim da rota.' : 'Corrija o endereço e a quantidade de pacotes.'}</div>
     <label for="editAddr">Endereço</label>
     <div class="sugwrap"><input id="editAddr" value="${esc(s.raw)}" autocomplete="off" autocapitalize="words" enterkeyhint="done"><div class="sug" id="editSug" hidden></div></div>
@@ -2040,8 +2043,8 @@ function openEdit(id, mode = 'edit') {
     ${wrong ? '' : `<div class="row" style="margin-top:8px"><div style="color:var(--mut);font-size:13px">Pacotes nesta casa</div><div class="stepper"><button data-act="eq-">−</button><span id="editQty">${pkCount(s)}</span><button data-act="eq+">+</button></div></div>`}
     <button class="btn primary block" style="margin-top:12px" data-act="edit-save" data-id="${id}" data-mode="${mode}">${wrong ? 'Salvar e voltar depois' : 'Salvar'}</button>
     <div class="grid2" style="margin-top:8px">
-      <button class="btn" data-act="pick" data-id="${id}" data-mode="${mode}">📌 Marcar no mapa</button>
-      ${wrong ? `<button class="btn bad" data-act="failwhy" data-why="address" data-id="${id}">Não sei o certo</button>` : `<button class="btn bad" data-act="edit-del" data-id="${id}">🗑️ Excluir</button>`}
+      <button class="btn" data-act="pick" data-id="${id}" data-mode="${mode}">Marcar no mapa</button>
+      ${wrong ? `<button class="btn bad" data-act="failwhy" data-why="address" data-id="${id}">Não sei o certo</button>` : `<button class="btn bad" data-act="edit-del" data-id="${id}">Excluir</button>`}
     </div>
     <button class="btn block" style="margin-top:8px" data-act="sheet-close">Cancelar</button>`;
   $('#sheetBg').classList.add('show');
@@ -2068,7 +2071,7 @@ async function saveEdit(id, mode) {
     if (mode === 'wrong') other.later = (other.later || 0) + 1;
     S.stops = S.stops.filter(x => x !== s); if (S.route) S.route.ids = S.route.ids.filter(x => x !== s.id);
     saveNow(); renderAll(); if (NV.on && NV.stop && NV.stop.id === id) navNext();
-    return toast(`➕ Juntado: agora são ${pkCount(other)} pct nessa casa`);
+    return toast(`Juntado: agora são ${pkCount(other)} pct nessa casa`);
   }
   closeSheet();
   const old = {lat: s.lat, lng: s.lng};
@@ -2080,8 +2083,8 @@ async function saveEdit(id, mode) {
   if (!ok && old.lat != null) { s.lat = old.lat; s.lng = old.lng; if (!s.netErr) s.geo = 'fail'; }
   const moved = ok && old.lat != null ? mts(old, s) : 0;
   save(); renderAll();
-  if (ok) toast(mode === 'wrong' ? '📍 Endereço corrigido — vai para o fim da rota' : `📍 Endereço atualizado${S.route && moved > 300 ? ' · otimize de novo para encaixar na rota' : ''}`, 3500);
-  else toast(s.netErr ? '📶 Sem sinal: o app procura quando a internet voltar' : 'Não achei esse endereço — use ✏️ → "Marcar no mapa"', 4000);
+  if (ok) toast(mode === 'wrong' ? 'Endereço corrigido — vai para o fim da rota' : `Endereço atualizado${S.route && moved > 300 ? ' · otimize de novo para encaixar na rota' : ''}`, 3500);
+  else toast(s.netErr ? 'Sem sinal: o app procura quando a internet voltar' : 'Não achei esse endereço — use → "Marcar no mapa"', 4000);
 }
 
 document.addEventListener('click', async e => {
@@ -2100,7 +2103,7 @@ document.addEventListener('click', async e => {
       }
       const r = addAddress(p.address.replace(/,\s*$/, ''), q, curPlat);
       $('#addr').value = ''; $('#addrCheck').textContent = ''; $('#addrSug').hidden = true; curQty = 1; save(); renderAll(); $('#addr').focus();
-      toast(r === 'merged' ? `➕ Agora são ${pkCount(ex)} pct nessa casa` : 'Parada adicionada'); break;
+      toast(r === 'merged' ? `Agora são ${pkCount(ex)} pct nessa casa` : 'Parada adicionada'); break;
     }
     case 'bulk': {
       const P = $('#bulk').value.split(/\n/).map(parseLine).filter(p => p && p.address);
@@ -2141,11 +2144,11 @@ document.addEventListener('click', async e => {
     case 'sheet-close': if (e.target === t || t.tagName === 'BUTTON') closeSheet(); break;
     case 'undo': setStatus(id, 'pending'); break;
     case 'start-gps':
-      try { toast('Pegando sua localização…'); const p = await getPos(); S.settings.start = p; S.settings.startLabel = 'Minha localização (' + new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}) + ')'; save(); renderAll(); toast('Partida definida ✔'); }
+      try { toast('Pegando sua localização…'); const p = await getPos(); S.settings.start = p; S.settings.startLabel = 'Minha localização (' + new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}) + ')'; save(); renderAll(); toast('Partida definida '); }
       catch (err) { toast('Não consegui o GPS — permita a localização'); } break;
     case 'start-addr': {
       const a = prompt('Endereço de partida (ex.: o centro de distribuição):', S.settings.startLabel || ''); if (!a) break;
-      toast('Procurando…'); const tmp = {raw: a, pk: {}}; if (await geocodeStop(tmp)) { S.settings.start = {lat: tmp.lat, lng: tmp.lng}; S.settings.startLabel = a; save(); renderAll(); toast('Partida definida ✔'); } else toast('Endereço não encontrado — use "No mapa"');
+      toast('Procurando…'); const tmp = {raw: a, pk: {}}; if (await geocodeStop(tmp)) { S.settings.start = {lat: tmp.lat, lng: tmp.lng}; S.settings.startLabel = a; save(); renderAll(); toast('Partida definida '); } else toast('Endereço não encontrado — use "No mapa"');
       break;
     }
     case 'start-map': startPick('__start', 'ponto de partida'); break;
@@ -2185,8 +2188,8 @@ $('#addr').addEventListener('keydown', e => {
 const paintAddr = attachSuggest($('#addr'), $('#addrSug'), $('#addrCheck'));
 Object.entries(RANGES).forEach(([id, [lo, hi, label]]) => $('#' + id).addEventListener('change', e => {
   const v = num(e.target.value), show = x => String(x).replace('.', ',');
-  if (!(v >= lo && v <= hi)) { e.target.value = show(S.settings[id]); return toast(`⚠️ ${label}: use um valor entre ${show(lo)} e ${show(hi)}. Mantive ${show(S.settings[id])}.`, 4500); }
-  S.settings[id] = v; saveNow(); renderCost(); renderHeader(); toast(`${label}: ${show(v)} ✔`, 1500);
+  if (!(v >= lo && v <= hi)) { e.target.value = show(S.settings[id]); return toast(`${label}: use um valor entre ${show(lo)} e ${show(hi)}. Mantive ${show(S.settings[id])}.`, 4500); }
+  S.settings[id] = v; saveNow(); renderCost(); renderHeader(); toast(`${label}: ${show(v)} `, 1500);
 }));
 $('#backupFile').addEventListener('change', e => { const f = e.target.files?.[0]; if (f) backupIn(f); e.target.value = ''; });
 $('#regions').addEventListener('change', e => { S.settings.regions = e.target.value; save(); toast('Otimize de novo para aplicar'); });
