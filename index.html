@@ -141,6 +141,16 @@ nav button.on{color:var(--pri)}
 .leaflet-control-attribution{background:color-mix(in srgb,var(--card) 80%,transparent)!important;color:var(--mut)!important}
 .leaflet-control-attribution a{color:var(--blue)!important}
 .theme-btn{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--tx);font-size:18px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.sugwrap{position:relative}
+.sug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px #0006;max-height:min(320px,45vh);overflow-y:auto}
+.sug-it{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--tx);padding:11px 12px;font:inherit;font-size:15px;min-height:48px}
+.sug-it:last-child{border-bottom:0}
+.sug-it:active,.sug-it:focus-visible{background:var(--card2);outline:none}
+.sug-it>span{font-size:18px;flex:0 0 auto}
+.sug-it b{font-weight:600}
+.sug-it small{display:block;color:var(--mut);font-size:12px}
+.check{font-size:12px;margin:6px 0 0;min-height:16px}
+.check.ok{color:var(--pri)}.check.warn{color:var(--warn)}
 .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:3px;font-weight:700}
 </style>
 </head>
@@ -159,8 +169,11 @@ nav button.on{color:var(--pri)}
 
   <div class="card">
     <h2>➕ Adicionar endereço</h2>
-    <input id="addr" list="addrList" placeholder="Rua, número, bairro — ou CEP + número" autocomplete="off" enterkeyhint="done">
-    <datalist id="addrList"></datalist>
+    <div class="sugwrap">
+      <input id="addr" placeholder="Comece a digitar a rua… (ex.: epis 1500)" autocomplete="off" autocapitalize="words" enterkeyhint="done">
+      <div class="sug" id="addrSug" hidden></div>
+    </div>
+    <div class="check" id="addrCheck"></div>
     <div class="row" style="margin-top:10px">
       <div style="color:var(--mut);font-size:13px">Pacotes nesta casa</div>
       <div class="stepper"><button data-act="qty-">−</button><span id="qty">1</span><button data-act="qty+">+</button></div>
@@ -524,6 +537,81 @@ function matchStreet(text) { // acha a rua no mapa embutido, tolerando abreviaç
   }
   return bs >= 0.8 ? best.name : null;
 }
+/* ---- Sugestões ao digitar: casas já entregues + ruas de São Carlos (aceita abreviação e erro de digitação) ---- */
+function suggestAddr(q, limit = 7) {
+  q = String(q || '').trim(); if (q.length < 2) return [];
+  const numM = q.match(/(?:,|\s)\s*(?:n[º°o]\.?\s*)?(\d{1,5}[a-z]?)\s*(?:[-–,].*)?$/i);
+  const num = numM && !/^\s*\d{5}-?\d{3}/.test(q) ? numM[1] : null;
+  // nome da rua = tudo antes do número da casa (o "7" de "R 7 set 800" faz parte do nome)
+  const base = (num ? q.slice(0, numM.index) : q).replace(/\d{5}-?\d{3}/, ' ').split(/\s[-–]\s/)[0];
+  const sk = skey(base || q);
+  // "15", "XV", "vii" no nome da rua viram por extenso, como no mapa de São Carlos ("Quinze", "Sete")
+  const qt = sk.core.split(' ').filter(Boolean).flatMap(w => {
+    const k = /^\d{1,2}$/.test(w) ? +w : /^[ivxl]{1,6}$/.test(w) && w.length > 1 ? romanToInt(w.toUpperCase()) : 0;
+    return k >= 1 && k <= 31 && NUMW[k] ? norm(NUMW[k]).split(' ').filter(x => !STOP.has(x)) : [w];
+  });
+  if (!qt.length) return [];
+  const tokOk = (a, b) => b.startsWith(a) || (a.length >= 4 && lev(a, b) <= 1) || (a.length >= 7 && lev(a, b) <= 2);
+  const matchAll = (qs, ts) => { const used = new Set(); for (const a of qs) { const k = ts.findIndex((b, i) => !used.has(i) && tokOk(a, b)); if (k < 0) return false; used.add(k); } return true; };
+  const out = [], seen = new Set();
+  // casas que você já entregou
+  for (const h of Object.values(S.freq?.h || {})) {
+    const hk = skey(streetText(h.raw)); const hn = extractNumber(h.raw);
+    if (!matchAll(qt, hk.core.split(' '))) continue;
+    if (num && !String(hn).startsWith(num)) continue;
+    out.push({icon: '🏠', label: h.raw, sub: `já entregue ${h.n}× · ${h.pk} pct${h.src === 'gps' ? ' · posição pelo GPS' : ''}`, value: h.raw, score: 100 + h.n});
+    seen.add('h:' + norm(h.raw));
+  }
+  // ruas do mapa de São Carlos
+  const R = ruasIdx() || [];
+  const streets = [];
+  for (const r of R) {
+    if (!r.tipo && !calFor(r.name).length) continue; // só ruas de verdade (fora acesso de posto, aterro…)
+    const rt = r.toks ||= r.core.split(' '); if (rt.length < qt.length || !matchAll(qt, rt)) continue;
+    const key = nkey(r.name), dk = r.tipo + '|' + r.core; if (seen.has(dk)) continue; seen.add(dk);
+    const fr = S.freq?.r?.[key];
+    let sc = 10 + (sk.tipo && r.tipo === sk.tipo ? 3 : 0) + (rt[0].startsWith(qt[0]) ? 2 : 0) - rt.length * 0.2 + (fr ? 5 + Math.log2(1 + fr.pk) : 0) + (calFor(r.name).length ? 1 : 0);
+    streets.push({r, sc, fr});
+  }
+  streets.sort((a, b) => b.sc - a.sc).slice(0, limit).forEach(({r, sc, fr}) => out.push({
+    icon: fr ? '⭐' : '🛣️', label: num ? `${r.name}, ${num}` : r.name,
+    sub: fr ? `rua que você já entregou · ${fr.pk} pct` : (num ? 'toque para usar' : 'toque e digite o número'),
+    value: num ? `${r.name}, ${num}` : `${r.name}, `, needNum: !num, score: sc}));
+  return out.sort((a, b) => b.score - a.score).slice(0, limit);
+}
+function checkAddr(v) { // aviso ao vivo: o app vai achar esse endereço?
+  v = String(v || '').trim().replace(/,\s*$/, '');
+  if (v.length < 4) return {cls: '', txt: ''};
+  if (S.freq?.h?.[norm(v)]?.lat != null) return {cls: 'ok', txt: '✓ Casa conhecida — entra no mapa na hora'};
+  if (/\b\d{5}-?\d{3}\b/.test(v)) return {cls: 'ok', txt: '✓ CEP — o app procura a rua pelo CEP'};
+  const m = matchStreet(streetText(v));
+  const n = extractNumber(v);
+  if (m) return n === 's/n' ? {cls: 'warn', txt: `✓ ${m} — falta o número da casa`} : {cls: 'ok', txt: `✓ ${m}, nº ${n}`};
+  if (suggestAddr(v, 1).length) return {cls: '', txt: '👆 Toque numa sugestão para completar o nome da rua'};
+  return {cls: 'warn', txt: '⚠️ Rua não reconhecida no mapa de São Carlos — confira o nome (o app ainda tenta pela internet)'};
+}
+function attachSuggest(input, box, check) {
+  let items = [];
+  const paint = () => {
+    items = document.activeElement === input ? suggestAddr(input.value).filter(it => norm(it.value) !== norm(input.value)) : []; // não repete o que já está digitado
+    box.innerHTML = items.map((it, i) => `<button type="button" class="sug-it" data-i="${i}"><span>${it.icon}</span><div><b>${esc(it.label)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</div></button>`).join('');
+    box.hidden = !items.length;
+    if (check) { const c = checkAddr(input.value); check.className = 'check ' + c.cls; check.textContent = c.txt; }
+  };
+  input.addEventListener('input', paint);
+  input.addEventListener('focus', paint);
+  input.addEventListener('blur', () => setTimeout(() => { box.hidden = true; }, 150));
+  box.addEventListener('pointerdown', e => e.preventDefault()); // não fecha o teclado ao tocar
+  box.addEventListener('click', e => {
+    const b = e.target.closest('.sug-it'); if (!b) return;
+    const it = items[+b.dataset.i]; input.value = it.value; input.focus();
+    const end = input.value.length; try { input.setSelectionRange(end, end); } catch (err) {}
+    if (it.needNum) { paint(); } else { box.hidden = true; if (check) { const c = checkAddr(input.value); check.className = 'check ' + c.cls; check.textContent = c.txt; } }
+  });
+  input.addEventListener('keydown', e => { if (e.key === 'Escape') box.hidden = true; });
+  return paint;
+}
+
 // Junta variações do mesmo nome ("Rua 9 de Julho" e "Rua Nove de Julho") nos dois mapas embutidos
 const nkey = t => norm(spellStreet(t));
 let CAL = null, CHN = null;
@@ -1042,7 +1130,7 @@ function renderStops() {
       <div class="tx"><div>${s.order ? `<b>${s.order}.</b> ` : ''}${esc(s.raw)}</div>
       <div class="sub"><span class="geo-${['manual', 'est', 'gps'].includes(s.geo) ? 'ok' : s.geo}">${geoIcon[s.geo] || ''} ${s.geo === 'approx' ? 'aprox. (meio da rua)' : s.geo === 'est' ? esc(s.bairro || s.street) + ' · nº estimado' : s.geo === 'gps' ? esc(s.bairro || s.street) + ' · posição pelo GPS' : s.geo === 'fail' ? 'não encontrado' : s.geo === 'pending' ? 'a localizar' : esc(s.bairro || s.street)}</span> · ${pkTags(s)}${whyTag(s)}</div></div>
       <div class="stepper" style="gap:2px"><button data-act="pk-" data-id="${s.id}" style="width:34px;height:34px;font-size:18px">−</button><span class="badge ${n > 1 ? 'multi' : ''}">${n}</span><button data-act="pk+" data-id="${s.id}" style="width:34px;height:34px;font-size:18px">+</button></div>
-      <button class="btn small" data-act="menu" data-id="${s.id}">⋯</button>
+      <button class="btn small" data-act="menu" data-id="${s.id}" aria-label="Editar">✏️</button>
     </div>`;
   }).join('');
 }
@@ -1240,8 +1328,6 @@ function renderTop() {
   $('#topCard').innerHTML = `<h2>⭐ Ruas mais entregues</h2>${R.length ? `<table class="tbl"><tr><th>Rua</th><th>Dias</th><th>Pct</th></tr>${R.map(r => `<tr><td>${esc(r.name)}${r.bairro ? ` <small style="color:var(--mut)">${esc(r.bairro)}</small>` : ''}</td><td>${r.n}</td><td><b>${r.pk}</b></td></tr>`).join('')}</table>` : '<div class="empty">Aparece depois do primeiro dia fechado.</div>'}
     <h2 style="margin-top:14px">🏠 Casas mais entregues</h2>${H.length ? `<table class="tbl"><tr><th>Casa</th><th>Vezes</th><th>Pct</th></tr>${H.map(h => `<tr><td>${esc(h.raw)}</td><td>${h.n}</td><td><b>${h.pk}</b></td></tr>`).join('')}</table>
     <p class="hint">Essas casas aparecem como sugestão ao digitar e já entram no mapa na hora, sem precisar procurar de novo.</p>` : ''}`;
-  const top = Object.values(F.h).sort((a, b) => b.n - a.n).slice(0, 500);
-  $('#addrList').innerHTML = top.map(h => `<option value="${esc(h.raw)}">`).join('');
 }
 
 const THEMES = {auto: '📱 Automático', light: '☀️ Claro', dark: '🌙 Escuro'};
@@ -1414,20 +1500,55 @@ function later(id) {
   s.status = 'pending'; delete s.reason; s.later = (s.later || 0) + 1;
   save(); closeSheet(); renderAll(); toast('🔁 Vai para o fim da rota');
 }
-async function wrongAddr(id) {
+function openEdit(id, mode = 'edit') {
   const s = S.stops.find(x => x.id === id); if (!s) return;
+  map?.closePopup(); const wrong = mode === 'wrong';
+  $('#sheet').innerHTML = `<h3>${wrong ? '📍 Endereço errado' : '✏️ Editar parada'}</h3>
+    <div class="hint" style="margin:0 0 6px">${wrong ? 'Digite o endereço certo: a casa vai para o fim da rota.' : 'Corrija o endereço e a quantidade de pacotes.'}</div>
+    <label for="editAddr">Endereço</label>
+    <div class="sugwrap"><input id="editAddr" value="${esc(s.raw)}" autocomplete="off" autocapitalize="words" enterkeyhint="done"><div class="sug" id="editSug" hidden></div></div>
+    <div class="check" id="editCheck"></div>
+    ${wrong ? '' : `<div class="row" style="margin-top:8px"><div style="color:var(--mut);font-size:13px">Pacotes nesta casa</div><div class="stepper"><button data-act="eq-">−</button><span id="editQty">${pkCount(s)}</span><button data-act="eq+">+</button></div></div>`}
+    <button class="btn primary block" style="margin-top:12px" data-act="edit-save" data-id="${id}" data-mode="${mode}">${wrong ? 'Salvar e voltar depois' : 'Salvar'}</button>
+    <div class="grid2" style="margin-top:8px">
+      <button class="btn" data-act="pick" data-id="${id}">📌 Marcar no mapa</button>
+      ${wrong ? `<button class="btn bad" data-act="failwhy" data-why="address" data-id="${id}">Não sei o certo</button>` : `<button class="btn bad" data-act="edit-del" data-id="${id}">🗑️ Excluir</button>`}
+    </div>
+    <button class="btn block" style="margin-top:8px" data-act="sheet-close">Cancelar</button>`;
+  $('#sheetBg').classList.add('show');
+  const inp = $('#editAddr'), paint = attachSuggest(inp, $('#editSug'), $('#editCheck'));
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') document.querySelector('[data-act=edit-save]').click(); });
+  const c = checkAddr(inp.value); $('#editCheck').className = 'check ' + c.cls; $('#editCheck').textContent = c.txt;
+  if (wrong) { inp.focus(); inp.select(); paint(); }
+}
+async function saveEdit(id, mode) {
+  const s = S.stops.find(x => x.id === id); if (!s) return;
+  const nv = $('#editAddr').value.trim().replace(/,\s*$/, ''), q = $('#editQty') ? +$('#editQty').textContent : pkCount(s);
+  if (!nv) return toast('Digite o endereço');
+  const changed = nv !== s.raw;
+  if (!changed) {
+    if (mode === 'wrong') return toast('É o mesmo endereço — corrija o texto ou use "Marcar no mapa"');
+    closeSheet(); s.pk = {pct: q}; save(); renderAll(); return toast('Parada atualizada');
+  }
+  const key = norm(nv), other = S.stops.find(x => x !== s && x.key === key);
+  if (other) {
+    if (!confirm(`"${other.raw}" já está na lista com ${pkCount(other)} pct.\n\nJuntar os pacotes nessa casa?`)) return;
+    closeSheet(); other.pk = {pct: pkCount(other) + q};
+    S.stops = S.stops.filter(x => x !== s); if (S.route) S.route.ids = S.route.ids.filter(x => x !== s.id);
+    save(); renderAll(); return toast(`➕ Juntado: agora são ${pkCount(other)} pct nessa casa`);
+  }
   closeSheet();
-  const nv = prompt('Endereço errado.\n\nDigite o endereço CORRETO para voltar lá depois,\nou deixe vazio para marcar como NÃO ENTREGUE:', s.raw);
-  if (nv === null) return; // cancelou
-  if (!nv.trim() || nv.trim() === s.raw) return setStatus(id, 'fail', 'address');
-  s.raw = nv.trim(); s.key = norm(s.raw); s.number = extractNumber(s.raw); s.street = parseStreet(s.raw);
-  s.status = 'pending'; delete s.reason; s.later = (s.later || 0) + 1;
   const old = {lat: s.lat, lng: s.lng};
-  s.lat = s.lng = null; s.geo = 'pending'; save(); renderAll();
-  toast('Procurando o endereço corrigido…');
-  if (await geocodeStop(s)) toast('📍 Endereço corrigido — vai para o fim da rota', 3000);
-  else { s.lat = old.lat; s.lng = old.lng; s.geo = 'fail'; toast('Não achei o novo endereço — marque no mapa (⋯ → 2)', 3500); }
+  s.raw = nv; s.key = key; s.number = extractNumber(nv); s.street = parseStreet(nv); s.pk = {pct: q};
+  s.lat = s.lng = null; s.geo = 'pending'; delete s.gps;
+  if (mode === 'wrong') { s.status = 'pending'; delete s.reason; s.later = (s.later || 0) + 1; }
+  save(); renderAll(); toast('Procurando o endereço…');
+  const ok = await geocodeStop(s);
+  if (!ok && old.lat != null) { s.lat = old.lat; s.lng = old.lng; if (!s.netErr) s.geo = 'fail'; }
+  const moved = ok && old.lat != null ? mts(old, s) : 0;
   save(); renderAll();
+  if (ok) toast(mode === 'wrong' ? '📍 Endereço corrigido — vai para o fim da rota' : `📍 Endereço atualizado${S.route && moved > 300 ? ' · otimize de novo para encaixar na rota' : ''}`, 3500);
+  else toast(s.netErr ? '📶 Sem sinal: o app procura quando a internet voltar' : 'Não achei esse endereço — use ✏️ → "Marcar no mapa"', 4000);
 }
 
 document.addEventListener('click', async e => {
@@ -1444,8 +1565,8 @@ document.addEventListener('click', async e => {
       if (ex && !confirm(`Esse endereço já está na lista:\n${ex.raw} — ${pkCount(ex)} pct\n\nAcrescentar mais ${q} pct nessa casa?`)) {
         $('#addr').value = ''; curQty = 1; renderPlatChips(); toast('Nada foi acrescentado'); break;
       }
-      const r = addAddress(p.address, q, curPlat);
-      $('#addr').value = ''; curQty = 1; save(); renderAll(); $('#addr').focus();
+      const r = addAddress(p.address.replace(/,\s*$/, ''), q, curPlat);
+      $('#addr').value = ''; $('#addrCheck').textContent = ''; $('#addrSug').hidden = true; curQty = 1; save(); renderAll(); $('#addr').focus();
       toast(r === 'merged' ? `➕ Agora são ${pkCount(ex)} pct nessa casa` : 'Parada adicionada'); break;
     }
     case 'bulk': {
@@ -1472,18 +1593,17 @@ document.addEventListener('click', async e => {
     case 'optimize': optimize(); break;
     case 'pk-': if (s) { const k = Object.keys(s.pk).find(k => s.pk[k] > 0); if (pkCount(s) > 1) { s.pk[k]--; if (!s.pk[k]) delete s.pk[k]; } save(); renderAll(); } break;
     case 'pk+': if (s) { const k = Object.keys(s.pk)[0] || curPlat; s.pk[k] = (s.pk[k] || 0) + 1; save(); renderAll(); } break;
-    case 'menu': if (s) {
-      const op = prompt(`${s.raw}\n\n1 = Editar endereço\n2 = Marcar no mapa\n3 = Excluir parada`, '');
-      if (op === '1') { const nv = prompt('Endereço:', s.raw); if (nv && nv.trim()) { s.raw = nv.trim(); s.key = norm(s.raw); s.number = extractNumber(s.raw); s.street = parseStreet(s.raw); s.lat = s.lng = null; s.geo = 'pending'; S.route = null; save(); renderAll(); geocodeAll(); } }
-      else if (op === '2') startPick(s.id, s.raw);
-      else if (op === '3') { S.stops = S.stops.filter(x => x !== s); if (S.route) S.route.ids = S.route.ids.filter(x => x !== s.id); save(); renderAll(); }
-    } break;
-    case 'pick': if (s) { map?.closePopup(); startPick(s.id, s.raw); } break;
+    case 'menu': if (s) openEdit(id, 'edit'); break;
+    case 'edit-save': saveEdit(id, t.dataset.mode); break;
+    case 'edit-del': if (s && confirm(`Excluir a parada "${s.raw}" (${pkCount(s)} pct)?`)) { closeSheet(); S.stops = S.stops.filter(x => x !== s); if (S.route) S.route.ids = S.route.ids.filter(x => x !== s.id); save(); renderAll(); toast('Parada excluída'); } break;
+    case 'eq-': { const e2 = $('#editQty'); if (e2) e2.textContent = Math.max(1, +e2.textContent - 1); } break;
+    case 'eq+': { const e2 = $('#editQty'); if (e2) e2.textContent = Math.min(50, +e2.textContent + 1); } break;
+    case 'pick': if (s) { map?.closePopup(); closeSheet(); startPick(s.id, s.raw); } break;
     case 'pick-cancel': pickFor = null; $('#pickbar').style.display = 'none'; break;
     case 'done': setStatus(id, 'done'); break;
     case 'fail': openFail(id); break;
     case 'later': later(id); break;
-    case 'wrongaddr': wrongAddr(id); break;
+    case 'wrongaddr': openEdit(id, 'wrong'); break;
     case 'failwhy': setStatus(id, 'fail', t.dataset.why); break;
     case 'sheet-close': if (e.target === t || t.tagName === 'BUTTON') closeSheet(); break;
     case 'undo': setStatus(id, 'pending'); break;
@@ -1508,7 +1628,8 @@ document.addEventListener('click', async e => {
     case 'clear-all': if (confirm('Apagar TUDO, inclusive histórico e ajustes?')) { [LS, LSG, LSA, 'rotafacil.ruas', 'rotafacil.geom'].forEach(k => localStorage.removeItem(k)); location.reload(); } break;
   }
 });
-$('#addr').addEventListener('keydown', e => { if (e.key === 'Enter') document.querySelector('[data-act=add]').click(); });
+$('#addr').addEventListener('keydown', e => { if (e.key === 'Enter') { $('#addrSug').hidden = true; document.querySelector('[data-act=add]').click(); } });
+const paintAddr = attachSuggest($('#addr'), $('#addrSug'), $('#addrCheck'));
 ['kmPerL', 'fuelPrice', 'avgSpeed', 'minPerStop', 'payBase', 'payBonus', 'goalPct'].forEach(id => $('#' + id).addEventListener('input', e => { S.settings[id] = num(e.target.value) || 0; save(); renderCost(); }));
 $('#regions').addEventListener('change', e => { S.settings.regions = e.target.value; save(); toast('Otimize de novo para aplicar'); });
 $('#roundTrip').addEventListener('change', e => { S.settings.roundTrip = e.target.checked; save(); });
