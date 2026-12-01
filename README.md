@@ -14,4 +14,4 @@ Todos os dados de entregas e ganhos ficam salvos só no celular de quem usa.
 - Mapa, ruas e números de casas: © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright), licença ODbL (`sc-ruas.js`, `sc-numeros.js`).
 - Rotas e distâncias: [OSRM](https://project-osrm.org/).
 - Busca de endereços: Nominatim, Photon e ViaCEP.
-- Mapa interativo: [Leaflet](https://leafletjs.com/).
+- Mapa interativo: [Leaflet](https://leafletjs.com/) 1.9.4 (incluído em `vendor/`, licença BSD-2).

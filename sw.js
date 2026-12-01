@@ -1,18 +1,19 @@
-// Service worker: guarda o app no celular para abrir mesmo com sinal fraco.
-const CACHE = 'rotafacil-v8';
+// Service worker: guarda o app no celular para abrir mesmo com sinal fraco ou sem sinal.
+const CACHE = 'rotafacil-v9';
 const SHELL = [
   './',
   './index.html',
   './sc-numeros.js',
   './sc-ruas.js',
+  './vendor/leaflet.js',
+  './vendor/leaflet.css',
   './manifest.webmanifest',
-  './icon.svg',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
+  './icon.svg'
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cada arquivo separado: se um falhar, os outros continuam guardados
+  e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(SHELL.map(u => c.add(u)))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -23,16 +24,21 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== 'GET') return;
-  // APIs (geocodificação, rotas) e mapas sempre pela rede
-  if (/nominatim|photon|osrm|viacep|tile\.openstreetmap/.test(url.host)) return;
-  // App: tenta a rede, cai no cache se estiver sem sinal
-  e.respondWith(
-    fetch(e.request).then(res => {
-      const copy = res.clone();
-      caches.open(CACHE).then(c => c.put(e.request, copy));
+  const req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return; // mapas, rotas e buscas: direto pela rede
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const cached = await cache.match(req, {ignoreSearch: true});
+    const net = fetch(req).then(res => {
+      if (res.ok && res.type === 'basic') cache.put(req, res.clone()); // só guarda resposta boa (erro nunca substitui o app)
       return res;
-    }).catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
-  );
+    });
+    if (!cached) {
+      try { return await net; }
+      catch (err) { return req.mode === 'navigate' ? (await cache.match('./index.html')) || Response.error() : Response.error(); }
+    }
+    // tem cópia guardada: espera a rede no máximo 3,5 s (sinal fraco não deixa a tela branca)
+    const timeout = new Promise(r => setTimeout(() => r(cached), 3500));
+    return Promise.race([net.catch(() => cached), timeout]);
+  })());
 });
