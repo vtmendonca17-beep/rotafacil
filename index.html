@@ -1,0 +1,1479 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>RotaFácil – Otimizador de Entregas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  --bg:#0b1220; --card:#131c2e; --card2:#1a2540; --line:#263252; --tx:#e5e9f2; --mut:#93a0bb;
+  --pri:#22c55e; --pri2:#16a34a; --blue:#3b82f6; --warn:#f59e0b; --bad:#ef4444;
+  --r:14px; --nav:64px; --hdr:56px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{position:fixed;top:0;left:0;right:0;z-index:1100;height:calc(var(--hdr) + env(safe-area-inset-top));box-sizing:border-box;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+header img{width:30px;height:30px}
+header h1{font-size:17px;margin:0;flex:1}
+header .kpi{font-size:12px;color:var(--mut);text-align:right;line-height:1.2}
+header .kpi b{color:var(--tx);font-size:14px}
+main{padding:calc(var(--hdr) + env(safe-area-inset-top) + 12px) 12px calc(var(--nav) + 20px + env(safe-area-inset-bottom))}
+.tab{display:none}.tab.active{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+input,select,textarea{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:12px;font:inherit;font-size:16px}
+textarea{resize:vertical}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.btn,button{font:inherit;cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--card2);color:var(--tx);border-radius:12px;padding:12px 14px;font-weight:600;min-height:46px}
+.btn.primary{background:var(--pri);border-color:var(--pri);color:#04210f}
+.btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.bad{background:transparent;border-color:var(--bad);color:#fca5a5}
+.btn.small{min-height:36px;padding:6px 10px;font-size:13px;border-radius:10px}
+.btn.block{width:100%}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stepper{display:flex;align-items:center;gap:0;flex:0 0 auto}
+.stepper button{width:44px;height:44px;border:1px solid var(--line);background:var(--card2);color:var(--tx);font-size:22px;border-radius:10px}
+.stepper span{min-width:44px;text-align:center;font-weight:700;font-size:18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{border:1px solid var(--line);background:var(--card2);color:var(--tx);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600}
+.chip.on{outline:2px solid var(--pri);border-color:transparent}
+.hint{font-size:12px;color:var(--mut);margin:8px 0 0}
+details summary{cursor:pointer;color:var(--mut);margin-top:12px}
+.stat{background:var(--card2);border-radius:12px;padding:10px;text-align:center}
+.stat b{display:block;font-size:20px}
+.stat small{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center}
+.item .tx{flex:1;min-width:0}
+.item .tx div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .sub{font-size:12px;color:var(--mut)}
+#histCard .item .tx div{white-space:normal}
+.item.done{opacity:.55}
+.item.done .tx div:first-child{text-decoration:line-through}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 7px;border-radius:999px;font-size:12px;font-weight:800;background:var(--card2);border:1px solid var(--line)}
+.badge.multi{background:var(--warn);color:#2a1800;border-color:var(--warn)}
+.reg{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;font-weight:800;color:#fff;flex:0 0 auto}
+.geo-ok{color:var(--pri)}.geo-approx{color:var(--warn)}.geo-fail{color:var(--bad)}.geo-pending{color:var(--mut)}
+.sticky{position:sticky;top:calc(var(--hdr) + env(safe-area-inset-top));z-index:10;background:var(--bg);padding:6px 0 10px}
+.actions{display:flex;gap:8px}.actions>*{flex:1}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:1100;display:flex;background:#0e1626;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;height:var(--nav);background:none;border:0;color:var(--mut);font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+nav button span{font-size:21px;line-height:1}
+nav button.on{color:var(--pri)}
+#map{height:calc(100vh - 200px);height:calc(100dvh - 200px);border-radius:var(--r);border:1px solid var(--line)}
+.pin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px #0008}
+.pin i{transform:rotate(45deg);font-style:normal;color:#fff;font-weight:800;font-size:11px}
+.pin.done{background:#64748b!important}
+.pin-b{position:absolute;top:-8px;right:-10px;background:var(--warn);color:#2a1800;border-radius:999px;font-size:10px;font-weight:900;padding:1px 5px;border:1.5px solid #fff}
+.me-dot{width:18px;height:18px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 0 0 6px #3b82f655}
+.start-pin{width:26px;height:26px;border-radius:7px;background:#111;border:2px solid #fff;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.next{border:2px solid var(--pri);background:linear-gradient(180deg,#14301f,#131c2e)}
+.next .addr{font-size:18px;font-weight:700;margin:6px 0}
+.next .pk{font-size:14px;color:#fde68a}
+.reg-sec{border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px;overflow:hidden;background:var(--card)}
+.reg-sec>summary{list-style:none;padding:12px;display:flex;gap:10px;align-items:center;cursor:pointer;color:var(--tx);margin:0}
+.reg-sec>summary::-webkit-details-marker{display:none}
+.street{padding:6px 12px 10px;border-top:1px solid var(--line)}
+.street h4{margin:6px 0;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.street h4 small{color:var(--mut);font-weight:500;white-space:nowrap}
+.house{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px dashed #26325288}
+.house:first-of-type{border-top:0}
+.house .tx{flex:1;min-width:0}
+.house.done{opacity:.5}
+.house.fail .tx{color:#fca5a5}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl td,.tbl th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}
+.tbl th{color:var(--mut);font-weight:600;font-size:12px}
+.tbl td:last-child,.tbl th:last-child{text-align:right}
+#toast{position:fixed;left:50%;bottom:calc(var(--nav) + 18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#f8fafc;color:#0b1220;padding:10px 16px;border-radius:12px;font-weight:600;z-index:1300;opacity:0;pointer-events:none;transition:.2s;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+#sheetBg{position:fixed;inset:0;background:#000a;z-index:1200;display:none;align-items:flex-end}
+#sheetBg.show{display:flex}
+#sheet{width:100%;background:var(--card);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
+#sheet h3{margin:0 0 4px;font-size:16px}
+#sheet .opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:14px;margin-top:8px;font:inherit;font-weight:600}
+#sheet .opt span{font-size:22px}
+#sheet .opt small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.why{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;font-weight:700;background:#7f1d1d;color:#fecaca;margin-left:4px}
+.why.later{background:#78350f;color:#fde68a}
+.progress{height:8px;background:var(--card2);border-radius:99px;overflow:hidden;margin-top:8px}
+.progress i{display:block;height:100%;background:var(--pri);width:0;transition:width .3s}
+.empty{text-align:center;color:var(--mut);padding:24px 8px}
+.pickbar{position:absolute;z-index:500;left:10px;right:10px;top:10px;background:var(--warn);color:#2a1800;padding:10px;border-radius:10px;font-weight:700;display:flex;gap:8px;align-items:center}
+.mapwrap{position:relative}
+.leaflet-popup-content{margin:10px 12px;font-size:13px}
+.leaflet-popup-content .btn{min-height:34px;padding:6px 10px;font-size:12px;margin-top:6px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:3px;font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <img src="icon.svg" alt="">
+  <h1>RotaFácil</h1>
+  <div class="kpi" id="hdrKpi"></div>
+</header>
+
+<main>
+<!-- ================= PARADAS ================= -->
+<section id="t-stops" class="tab active">
+  <div class="card" id="startCard"></div>
+
+  <div class="card">
+    <h2>➕ Adicionar endereço</h2>
+    <input id="addr" list="addrList" placeholder="Rua, número, bairro — ou CEP + número" autocomplete="off" enterkeyhint="done">
+    <datalist id="addrList"></datalist>
+    <div class="row" style="margin-top:10px">
+      <div style="color:var(--mut);font-size:13px">Pacotes nesta casa</div>
+      <div class="stepper"><button data-act="qty-">−</button><span id="qty">1</span><button data-act="qty+">+</button></div>
+    </div>
+    <div style="height:10px"></div>
+    <button class="btn primary block" data-act="add">Adicionar parada</button>
+    <details>
+      <summary>📋 Colar vários endereços de uma vez</summary>
+      <textarea id="bulk" rows="7" placeholder="Um endereço por linha. Exemplos:&#10;Rua das Flores, 120 - Centro&#10;Av. Brasil, 455 apto 12 | 2&#10;2x Rua Sete de Setembro, 88&#10;01310-100, 1500"></textarea>
+      <button class="btn block" style="margin-top:8px" data-act="bulk">Adicionar lista</button>
+      <p class="hint">Mais de um pacote: termine a linha com <b>| 2</b> ou comece com <b>2x</b>. Endereço repetido soma na mesma casa.</p>
+    </details>
+  </div>
+
+  <div class="sticky actions">
+    <button class="btn" data-act="geocode">📍 Localizar</button>
+    <button class="btn primary" data-act="optimize">⚡ Otimizar rota</button>
+  </div>
+  <div id="geoProg" class="card" style="display:none"></div>
+  <div class="card" id="stopsSummary"></div>
+  <div class="list" id="stopList"></div>
+</section>
+
+<!-- ================= MAPA ================= -->
+<section id="t-map" class="tab">
+  <div class="legend" id="legend"></div>
+  <div class="mapwrap">
+    <div id="map"></div>
+    <div class="pickbar" id="pickbar" style="display:none"><span style="flex:1" id="pickTxt"></span><button class="btn small" data-act="pick-cancel">Cancelar</button></div>
+  </div>
+  <div class="actions" style="margin-top:8px">
+    <button class="btn small" data-act="map-fit">🔎 Ver tudo</button>
+    <button class="btn small" data-act="map-me">📡 Onde estou</button>
+    <button class="btn small" data-act="map-hist">🔥 Histórico</button>
+  </div>
+</section>
+
+<!-- ================= ROTA ================= -->
+<section id="t-route" class="tab">
+  <div id="nextCard"></div>
+  <div class="card" id="regionTable"></div>
+  <div id="regionList"></div>
+</section>
+
+<!-- ================= GASTOS ================= -->
+<section id="t-cost" class="tab">
+  <div class="card" id="dayCard"></div>
+  <div class="card" id="planCard"></div>
+  <div class="card" id="earnCard"></div>
+  <div class="card" id="monthsCard"></div>
+  <div class="card" id="histCard"></div>
+  <div class="card" id="topCard"></div>
+</section>
+
+<!-- ================= AJUSTES ================= -->
+<section id="t-set" class="tab">
+  <div class="card">
+    <h2>🚗 Fiat Palio 1.0 (1997) — gasolina</h2>
+    <div class="grid2">
+      <div><label>Consumo (km por litro)</label><input id="kmPerL" type="text" inputmode="decimal" step="0.1"></div>
+      <div><label>Preço do litro (R$)</label><input id="fuelPrice" type="text" inputmode="decimal" step="0.01"></div>
+    </div>
+    <p class="hint">Coloque quantos km o carro faz por litro e o preço da gasolina em São Carlos. Os km rodados vêm automático da rota otimizada.</p>
+  </div>
+  <div class="card">
+    <h2>💰 Quanto recebo por pacote</h2>
+    <div class="grid3">
+      <div><label>Normal (R$)</label><input id="payBase" type="text" inputmode="decimal"></div>
+      <div><label>Com meta (R$)</label><input id="payBonus" type="text" inputmode="decimal"></div>
+      <div><label>Meta (%)</label><input id="goalPct" type="text" inputmode="decimal"></div>
+    </div>
+    <p class="hint">Entregando <b>acima</b> da meta dos pacotes da rota do dia, todos os pacotes entregues daquele dia saem pelo valor "com meta". Pagamento por quinzena: dias 1 a 15 e 16 ao fim do mês.</p>
+  </div>
+  <div class="card">
+    <h2>🗺️ Rota</h2>
+    <div class="hint" style="margin-top:0">📍 Cidade fixa: <b>São Carlos – SP</b>. Os endereços são procurados só dentro de São Carlos.</div>
+    <label>Número de regiões</label>
+    <select id="regions">
+      <option value="auto">Automático (≈12 paradas por região)</option>
+      <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option>
+    </select>
+    <label><input type="checkbox" id="roundTrip" style="width:auto;margin-right:6px">Voltar ao ponto de partida no fim</label>
+    <label><input type="checkbox" id="useRoads" style="width:auto;margin-right:6px">Usar distância real pelas ruas (precisa de internet)</label>
+    <label><input type="checkbox" id="learnGps" style="width:auto;margin-right:6px">Aprender a posição exata das casas pelo GPS ao marcar "Entregue" (fica só no celular)</label>
+    <div class="grid2">
+      <div><label>Velocidade média (km/h)</label><input id="avgSpeed" type="text" inputmode="decimal"></div>
+      <div><label>Minutos por parada</label><input id="minPerStop" type="text" inputmode="decimal" step="0.5"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>🧪 Testar o app</h2>
+    <p class="hint" style="margin-top:0">Cria cerca de 100 pacotes fictícios perto do ponto de partida (ou do centro de São Carlos) para você ver como funciona.</p>
+    <button class="btn block" style="margin-top:10px" data-act="demo">Gerar entregas de teste</button>
+  </div>
+  <div class="card">
+    <h2>🗑️ Dados</h2>
+    <div class="actions">
+      <button class="btn bad" data-act="clear-stops">Apagar paradas</button>
+      <button class="btn bad" data-act="clear-all">Apagar tudo</button>
+    </div>
+    <p class="hint">Tudo fica salvo só neste celular. Mapas © colaboradores do OpenStreetMap. Rotas: OSRM. Endereços: Nominatim/Photon e ViaCEP.</p>
+  </div>
+</section>
+</main>
+
+<nav id="nav">
+  <button data-tab="stops" class="on"><span>📦</span>Paradas</button>
+  <button data-tab="map"><span>🗺️</span>Mapa</button>
+  <button data-tab="route"><span>🛣️</span>Rota</button>
+  <button data-tab="cost"><span>⛽</span>Gastos</button>
+  <button data-tab="set"><span>⚙️</span>Ajustes</button>
+</nav>
+<div id="toast"></div>
+<div id="sheetBg" data-act="sheet-close"><div id="sheet"></div></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="sc-numeros.js"></script>
+<script src="sc-ruas.js"></script>
+<script>
+'use strict';
+/* =========================================================
+   Utilidades
+   ========================================================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const num = v => parseFloat(String(v ?? '').trim().replace(',', '.')); // aceita "6,29" e "6.29"
+const fmt = (n, d = 1) => Number(n || 0).toLocaleString('pt-BR', {minimumFractionDigits: d, maximumFractionDigits: d});
+const brl = n => Number(n || 0).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+const uid = () => Math.random().toString(36).slice(2, 10);
+const LET = 'ABCDEFGH';
+const RCOL = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899', '#84cc16'];
+
+function toast(msg, ms = 2400) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms);
+}
+function hav(a, b) { // km em linha reta
+  const R = 6371, toR = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * toR, dLng = (b.lng - a.lng) * toR;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * toR) * Math.cos(b.lat * toR) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+async function fetchT(url, ms = 15000) {
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms);
+  try { return await fetch(url, {signal: ac.signal}); } finally { clearTimeout(t); }
+}
+function norm(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/\b(r|rua)\b\.?/g, 'rua').replace(/\b(av|avenida)\b\.?/g, 'av')
+    .replace(/\b(tv|trav|travessa)\b\.?/g, 'tv').replace(/\b(al|alameda)\b\.?/g, 'al')
+    .replace(/\b(estr|estrada)\b\.?/g, 'estr').replace(/\b(rod|rodovia)\b\.?/g, 'rod')
+    .replace(/\b(n[o°º]|num|numero)\b\.?/g, ' ').replace(/[º°]/g, ' ')
+    .replace(/\bbrasil\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function extractNumber(raw) {
+  const r = String(raw).replace(/\b\d{5}-?\d{3}\b/, '');
+  let m = r.match(/,\s*(?:n[º°o]\.?\s*)?(\d{1,5}[a-zA-Z]?)\b/i);
+  if (!m) m = r.match(/\s(?:n[º°o]\.?\s*)?(\d{1,5}[a-zA-Z]?)(?:\s|$|-)/i);
+  return m ? m[1] : 's/n';
+}
+function parseStreet(raw) {
+  let r = String(raw).replace(/\b\d{5}-?\d{3}\b/, '').split(/,|\s-\s/)[0];
+  r = r.replace(/\s(?:n[º°o]\.?\s*)?\d{1,5}[a-zA-Z]?\s*$/i, '').trim();
+  return r || raw;
+}
+const pkCount = s => Object.values(s.pk || {}).reduce((a, b) => a + b, 0);
+const pkTags = s => { const n = pkCount(s); return `<span class="tag" style="background:${n > 1 ? 'var(--warn)' : 'var(--card2)'};color:${n > 1 ? '#2a1800' : 'var(--tx)'}">${n} pct</span>`; };
+
+/* =========================================================
+   Estado (salvo no próprio celular)
+   ========================================================= */
+const LS = 'rotafacil.v1', LSG = 'rotafacil.geo';
+const DEF = {vehicle: 'palio', kmPerL: 10, fuelPrice: 6.29, city: 'São Carlos, SP', start: null, startLabel: '', regions: 'auto',
+  roundTrip: false, useRoads: true, roadFactor: 1.35, avgSpeed: 25, minPerStop: 2, learnGps: true, payBase: 1.8, payBonus: 2, goalPct: 96};
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(LS));
+    if (d) { d.settings = {...DEF, ...d.settings}; if (d.settings.vehicle !== 'palio') { d.settings.vehicle = 'palio'; d.settings.kmPerL = 10; } d.settings.city = DEF.city; d.history ||= []; d.freq ||= {h: {}, r: {}}; delete d.track; delete d.odo; return d; }
+  } catch (e) {}
+  return {settings: {...DEF}, stops: [], route: null, history: [], freq: {h: {}, r: {}}};
+}
+let S = load();
+const LSGEOM = 'rotafacil.geom'; // desenho da rota fica separado: não é regravado a cada toque
+try { const g = JSON.parse(localStorage.getItem(LSGEOM)); if (S.route && g && g.at === S.route.at) S.route.geom = g.geom; } catch (e) {}
+// Histórico e casas aprendidas ficam num arquivo à parte: só são gravados ao fechar o dia (toque rápido mesmo após 1 ano)
+const LSA = 'rotafacil.arquivo';
+try {
+  const a = JSON.parse(localStorage.getItem(LSA));
+  if (a) { if (a.history?.length >= (S.history?.length || 0)) S.history = a.history; if (a.freq) S.freq = a.freq; }
+} catch (e) {}
+if (!localStorage.getItem(LSA) && (S.history?.length || Object.keys(S.freq?.h || {}).length)) saveArchive(); // migra quem já tinha histórico
+const stateJSON = () => JSON.stringify(S, function (k, v) { return k === 'geom' || (this === S && (k === 'history' || k === 'freq')) ? undefined : v; });
+function saveArchive() {
+  try { localStorage.setItem(LSA, JSON.stringify({history: S.history, freq: S.freq})); }
+  catch (e) { // sem espaço: libera os caches e tenta de novo
+    ['rotafacil.ruas', 'rotafacil.geo', 'rotafacil.geom'].forEach(k => localStorage.removeItem(k));
+    try { localStorage.setItem(LSA, JSON.stringify({history: S.history, freq: S.freq})); } catch (e2) { toast('⚠️ Memória cheia: apague dias antigos do histórico'); }
+  }
+}
+let geoCache = {}; try { geoCache = JSON.parse(localStorage.getItem(LSG)) || {}; } catch (e) {}
+let saveT;
+function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 300); }
+function saveNow() {
+  clearTimeout(saveT);
+  try { localStorage.setItem(LS, stateJSON()); }
+  catch (e) { // memória cheia: libera os caches (podem ser refeitos) e tenta de novo — os dados do dia nunca se perdem
+    ['rotafacil.ruas', 'rotafacil.geo', LSGEOM].forEach(k => localStorage.removeItem(k));
+    try { localStorage.setItem(LS, stateJSON()); toast('Memória do celular cheia: limpei os mapas guardados'); } catch (e2) { toast('⚠️ Memória cheia: apague dias antigos do histórico'); }
+  }
+}
+
+const curPlat = 'pct'; let curQty = 1;
+
+/* =========================================================
+   Adicionar paradas
+   ========================================================= */
+function parseLine(line) {
+  let s = line.trim(); if (!s) return null;
+  let platform = null, qty = 1, m;
+  if ((m = s.match(/^(shopee|ml|meli|mercado\s*livre|tiktok|tik\s*tok|amazon|outros?)\s*[:\-]\s*/i))) {
+    const t = m[1].toLowerCase().replace(/\s/g, '');
+    platform = t.startsWith('sho') ? 'shopee' : (t === 'ml' || t.startsWith('me')) ? 'ml' : t.startsWith('tik') ? 'tiktok' : t.startsWith('ama') ? 'amazon' : 'outro';
+    s = s.slice(m[0].length);
+  }
+  if ((m = s.match(/^(\d{1,2})\s*x\s+/i))) { qty = +m[1]; s = s.slice(m[0].length); }
+  else if ((m = s.match(/\s*\|\s*(\d{1,2})\s*$/))) { qty = +m[1]; s = s.slice(0, m.index); }
+  else if ((m = s.match(/[\s,;-]+(\d{1,2})\s*(x|pct|pcts|pacotes?|vol|volumes?)\s*$/i))) { qty = +m[1]; s = s.slice(0, m.index); }
+  return {address: s.trim(), qty: Math.max(1, qty), platform};
+}
+function addAddress(raw, qty, platform) {
+  const key = norm(raw);
+  if (!key) return null;
+  let s = S.stops.find(x => x.key === key);
+  if (s) { s.pk[platform] = (s.pk[platform] || 0) + qty; return 'merged'; }
+  S.stops.push({id: uid(), raw, key, number: extractNumber(raw), street: parseStreet(raw), bairro: '',
+    lat: null, lng: null, geo: 'pending', pk: {[platform]: qty}, status: 'pending', region: null, order: null});
+  S.route = null;
+  return 'new';
+}
+
+/* =========================================================
+   Encontrar o endereço no mapa (ViaCEP + Nominatim + Photon)
+   ========================================================= */
+// São Carlos – SP: buscas só dentro do município
+const SC = {lat: -22.0175, lng: -47.8909, minLat: -22.25, maxLat: -21.72, minLng: -48.12, maxLng: -47.65};
+const inSC = p => p && p.lat >= SC.minLat && p.lat <= SC.maxLat && p.lng >= SC.minLng && p.lng <= SC.maxLng;
+let lastNom = 0;
+async function nominatim(q) {
+  if (q in geoCache) return geoCache[q];
+  if (navigator.onLine === false) throw new Error('offline');
+  const wait = 1100 - (Date.now() - lastNom); if (wait > 0) await sleep(wait); // regra de uso: 1 por segundo
+  lastNom = Date.now();
+  let url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1&countrycodes=br&accept-language=pt-BR&q=${encodeURIComponent(q)}`;
+  url += `&viewbox=${SC.minLng},${SC.maxLat},${SC.maxLng},${SC.minLat}&bounded=1`;
+  const r = await fetchT(url); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json(); const a = j[0]?.address || {};
+  let res = j[0] ? {lat: +j[0].lat, lng: +j[0].lon, road: a.road || a.pedestrian || '', bairro: a.suburb || a.neighbourhood || a.city_district || '', hasNum: !!a.house_number} : null;
+  if (res && !inSC(res)) res = null;
+  geoCache[q] = res; try { localStorage.setItem(LSG, JSON.stringify(geoCache)); } catch (e) { geoCache = {}; }
+  return res;
+}
+async function photon(q) {
+  const key = 'ph:' + q; if (key in geoCache) return geoCache[key];
+  const url = `https://photon.komoot.io/api/?limit=5&lat=${SC.lat}&lon=${SC.lng}&bbox=${SC.minLng},${SC.minLat},${SC.maxLng},${SC.maxLat}&q=${encodeURIComponent(q)}`;
+  const r = await fetchT(url); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json(); const f = j.features?.find(f => inSC({lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0]}));
+  const res = f ? {lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], road: f.properties.street || (f.properties.type === 'street' ? f.properties.name : '') || '', bairro: f.properties.district || '', hasNum: !!f.properties.housenumber} : null;
+  geoCache[key] = res; try { localStorage.setItem(LSG, JSON.stringify(geoCache)); } catch (e) {}
+  return res;
+}
+/* ---- Nomes de rua: em São Carlos o mapa escreve "Rua Quinze de Novembro", "Rua Sete de Setembro" ---- */
+const NUMW = ['', 'Primeiro', 'Dois', 'Três', 'Quatro', 'Cinco', 'Seis', 'Sete', 'Oito', 'Nove', 'Dez', 'Onze', 'Doze', 'Treze', 'Quatorze', 'Quinze',
+  'Dezesseis', 'Dezessete', 'Dezoito', 'Dezenove', 'Vinte', 'Vinte e Um', 'Vinte e Dois', 'Vinte e Três', 'Vinte e Quatro', 'Vinte e Cinco',
+  'Vinte e Seis', 'Vinte e Sete', 'Vinte e Oito', 'Vinte e Nove', 'Trinta', 'Trinta e Um'];
+function romanToInt(r) { const v = {I: 1, V: 5, X: 10, L: 50}; let t = 0; for (let i = 0; i < r.length; i++) { const a = v[r[i]], b = v[r[i + 1]] || 0; t += a < b ? -a : a; } return t; }
+function spellStreet(t) {
+  return String(t).replace(/\b(\d{1,2}|[IVXL]{1,6})\s*[º°o]?\s+de\s+(janeiro|fevereiro|mar[cç]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b/gi, (m, n, mes) => {
+    const k = /^\d+$/.test(n) ? +n : romanToInt(n.toUpperCase());
+    return NUMW[k] ? `${NUMW[k]} de ${mes}` : m;
+  });
+}
+
+/* ---- Posição da casa pelo número ----
+   Em São Carlos o número da casa ≈ metros ao longo da rua. Cada rua é calibrada com as casas
+   que já têm número no mapa (sc-numeros.js); o traçado da rua vem do Nominatim. */
+const LSR = 'rotafacil.ruas';
+let ruaCache = {}; try { ruaCache = JSON.parse(localStorage.getItem(LSR)) || {}; } catch (e) {}
+const mts = (a, b) => hav(a, b) * 1000;
+function chainLines(segs) {
+  segs = segs.map(s => s.slice()); let best = [];
+  while (segs.length) {
+    let idx = 0; segs.forEach((s, i) => { if (s.length > segs[idx].length) idx = i; });
+    let line = segs.splice(idx, 1)[0], grown = true;
+    while (grown) {
+      grown = false;
+      for (let i = 0; i < segs.length && !grown; i++) {
+        const s = segs[i], r = s.slice().reverse();
+        if (mts(line[line.length - 1], s[0]) < 40) { line = line.concat(s.slice(1)); grown = true; }
+        else if (mts(line[line.length - 1], r[0]) < 40) { line = line.concat(r.slice(1)); grown = true; }
+        else if (mts(s[s.length - 1], line[0]) < 40) { line = s.slice(0, -1).concat(line); grown = true; }
+        else if (mts(r[r.length - 1], line[0]) < 40) { line = r.slice(0, -1).concat(line); grown = true; }
+        if (grown) segs.splice(i, 1);
+      }
+    }
+    if (line.length > best.length) best = line;
+  }
+  return best;
+}
+/* ---- Mapa das ruas de São Carlos embutido no app (sc-ruas.js): localiza sem internet ---- */
+const ABREV = {dr: 'doutor', dra: 'doutora', prof: 'professor', profa: 'professora', pe: 'padre', cel: 'coronel', gal: 'general', gen: 'general',
+  mal: 'marechal', sta: 'santa', sto: 'santo', eng: 'engenheiro', cap: 'capitao', ten: 'tenente', sen: 'senador', dep: 'deputado',
+  pres: 'presidente', vig: 'vigario', cons: 'conselheiro', com: 'comendador', des: 'desembargador', alm: 'almirante', maj: 'major',
+  sgt: 'sargento', pca: 'praca', pc: 'praca', jd: 'jardim', vl: 'vila', s: 'sao', d: 'dona'};
+const TIPOS = new Set(['rua', 'av', 'al', 'tv', 'estr', 'rod', 'praca', 'largo', 'viela', 'via', 'servidao', 'passagem', 'acesso', 'marginal']);
+const STOP = new Set(['de', 'da', 'do', 'dos', 'das', 'e']);
+function skey(t) { // rua → {tipo, nucleo}
+  const tk = norm(spellStreet(t)).split(' ').filter(Boolean).map(w => ABREV[w] || w);
+  const tipo = TIPOS.has(tk[0]) ? tk.shift() : '';
+  return {tipo, core: tk.filter(w => !STOP.has(w)).join(' ')};
+}
+let RUAS = null; // índice das ruas, montado na primeira busca
+function ruasIdx() {
+  if (RUAS || typeof SC_RUAS === 'undefined') return RUAS;
+  const names = new Set([...Object.keys(SC_RUAS), ...(typeof SC_NUM !== 'undefined' ? Object.keys(SC_NUM) : [])]);
+  RUAS = [...names].map(name => ({name, ...skey(name)}));
+  RUAS.byCore = new Map(); RUAS.forEach(r => { if (!RUAS.byCore.has(r.core)) RUAS.byCore.set(r.core, []); RUAS.byCore.get(r.core).push(r); });
+  return RUAS;
+}
+function lev(a, b) { // distância de edição (erros de digitação)
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  const d = Array.from({length: a.length + 1}, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function streetText(raw) { // só o nome da rua, sem número, CEP e complemento
+  let t = spellStreet(String(raw)).replace(/\b\d{5}-?\d{3}\b/, ' ');
+  t = t.split(/,|\s[-–]\s/)[0];
+  t = t.replace(/\s(?:n[º°o]\.?\s*)?\d{1,5}[a-z]?\b.*$/i, '');
+  return t.trim();
+}
+function matchStreet(text) { // acha a rua no mapa embutido, tolerando abreviação e erro de digitação
+  const R = ruasIdx(); if (!R || !text) return null;
+  const q = skey(text); if (!q.core) return null;
+  const pick = list => list.find(r => r.tipo === q.tipo) || (q.tipo ? null : list.find(r => r.tipo === 'rua') || list[0]) || list[0];
+  const exact = R.byCore.get(q.core); if (exact) return pick(exact).name;
+  const qt = q.core.split(' '); let best = null, bs = 0;
+  for (const r of R) {
+    const rt = r.core.split(' '); if (Math.abs(rt.length - qt.length) > 2) continue;
+    let hit = 0; const used = new Set();
+    for (const a of qt) { const k = rt.findIndex((b, i) => !used.has(i) && (a === b || (a.length >= 5 && lev(a, b) <= 1) || (a.length >= 8 && lev(a, b) <= 2))); if (k >= 0) { hit++; used.add(k); } }
+    let sc = 2 * hit / (qt.length + rt.length); if (q.tipo && r.tipo === q.tipo) sc += 0.05;
+    if (sc > bs) { bs = sc; best = r; }
+  }
+  return bs >= 0.8 ? best.name : null;
+}
+// Junta variações do mesmo nome ("Rua 9 de Julho" e "Rua Nove de Julho") nos dois mapas embutidos
+const nkey = t => norm(spellStreet(t));
+let CAL = null, CHN = null;
+function calFor(name) {
+  if (!CAL) { CAL = new Map(); if (typeof SC_NUM !== 'undefined') for (const [k, v] of Object.entries(SC_NUM)) { const key = nkey(k); CAL.set(key, (CAL.get(key) || []).concat(v)); } }
+  return CAL.get(nkey(name)) || [];
+}
+function localChains(name) {
+  if (!CHN) {
+    CHN = new Map(); if (typeof SC_RUAS === 'undefined') return null;
+    for (const [k, enc] of Object.entries(SC_RUAS)) {
+      const dec = enc.map(f => { const out = []; let a = 0, b = 0; for (let i = 0; i < f.length; i += 2) { a += f[i]; b += f[i + 1]; out.push({lat: a / 1e5, lng: b / 1e5}); } return out; });
+      const key = nkey(k); CHN.set(key, (CHN.get(key) || []).concat(dec));
+    }
+  }
+  return CHN.get(nkey(name)) || null;
+}
+async function fetchJSON(url, ms = 15000, tries = 3) { // tenta de novo quando o 4G falha
+  let last;
+  if (navigator.onLine === false) throw new Error('offline'); // sem sinal: nem tenta (não trava a tela)
+  for (let i = 0; i < tries; i++) {
+    try { const r = await fetchT(url, ms); if (r.ok) return await r.json(); last = new Error('HTTP ' + r.status); if (r.status === 400 || r.status === 404) break; }
+    catch (e) { last = e; }
+    if (i < tries - 1) await sleep(800 * 2 ** i);
+  }
+  throw last;
+}
+
+async function streetLine(name) {
+  const key = norm(spellStreet(name)); if (key in ruaCache) return ruaCache[key];
+  const wait = 1100 - (Date.now() - lastNom); if (wait > 0) await sleep(wait); lastNom = Date.now();
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=50&dedupe=0&polygon_geojson=1&polygon_threshold=0.00001&countrycodes=br`
+    + `&viewbox=${SC.minLng},${SC.maxLat},${SC.maxLng},${SC.minLat}&bounded=1&q=${encodeURIComponent(name + ', São Carlos')}`;
+  const j = await fetchJSON(url, 20000, 2);
+  const segs = j.filter(x => x.geojson?.type === 'LineString' && norm(spellStreet(x.name)) === key)
+    .map(x => x.geojson.coordinates.map(c => ({lat: +c[1].toFixed(6), lng: +c[0].toFixed(6)})));
+  const line = segs.length ? chainLines(segs) : null;
+  ruaCache[key] = line && line.length > 1 ? line : null;
+  try { localStorage.setItem(LSR, JSON.stringify(ruaCache)); } catch (e) { ruaCache = {}; }
+  return ruaCache[key];
+}
+function projectOn(line, p) { // distância até a rua e posição (m) ao longo dela
+  let best = {d: Infinity, pos: 0}, acc = 0; const kx = 111320 * Math.cos(p.lat * Math.PI / 180), ky = 110540;
+  for (let i = 0; i < line.length - 1; i++) {
+    const a = line[i], b = line[i + 1], L = mts(a, b); if (!L) continue;
+    const bx = (b.lng - a.lng) * kx, by = (b.lat - a.lat) * ky, px = (p.lng - a.lng) * kx, py = (p.lat - a.lat) * ky;
+    const t = Math.max(0, Math.min(1, (px * bx + py * by) / (bx * bx + by * by)));
+    const d = Math.hypot(px - t * bx, py - t * by);
+    if (d < best.d) best = {d, pos: acc + t * L};
+    acc += L;
+  }
+  return {...best, total: acc};
+}
+function pointAt(line, pos) {
+  let acc = 0;
+  for (let i = 0; i < line.length - 1; i++) {
+    const a = line[i], b = line[i + 1], L = mts(a, b);
+    if (acc + L >= pos && L) { const t = (pos - acc) / L; return {lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t}; }
+    acc += L;
+  }
+  return line[line.length - 1];
+}
+async function houseByNumber(road, number) {
+  const n = parseInt(number, 10); if (!road || !(n > 0)) return null;
+  road = spellStreet(road);
+  const cal = calFor(road);
+  const exact = cal.find(c => c[0] === n); if (exact) return {lat: exact[1], lng: exact[2], how: 'exato'};
+  let chains = localChains(road) || [];
+  if (!chains.length && !cal.length) { try { const l = await streetLine(road); if (l) chains = [l]; } catch (e) {} }
+
+  // 1) entre as duas casas conhecidas mais próximas (uma com número menor, outra maior), do mesmo lado da rua
+  const same = cal.filter(c => c[0] % 2 === n % 2), pool = same.length >= 2 ? same : cal;
+  let lo = null, hi = null;
+  for (const c of pool) { if (c[0] < n && (!lo || c[0] > lo[0])) lo = c; if (c[0] > n && (!hi || c[0] < hi[0])) hi = c; }
+  if (lo && hi && hi[0] - lo[0] <= 400) {
+    const A = {lat: lo[1], lng: lo[2]}, B = {lat: hi[1], lng: hi[2]}, t = (n - lo[0]) / (hi[0] - lo[0]);
+    if (mts(A, B) <= (hi[0] - lo[0]) * 2 + 120) { // as duas combinam com a numeração (não é erro do mapa)
+      const c = chains.find(c => projectOn(c, A).d < 60 && projectOn(c, B).d < 60);
+      if (c) { const pa = projectOn(c, A).pos, pb = projectOn(c, B).pos; return {...pointAt(c, pa + (pb - pa) * t), how: 'calibrado'}; }
+      return {lat: A.lat + (B.lat - A.lat) * t, lng: A.lng + (B.lng - A.lng) * t, how: 'calibrado'};
+    }
+  }
+  if (!chains.length) { // rua sem traçado no mapa: usa a casa conhecida de número mais próximo
+    const nb = cal.slice().sort((a, b) => Math.abs(a[0] - n) - Math.abs(b[0] - n))[0];
+    return nb && Math.abs(nb[0] - n) <= 300 ? {lat: nb[1], lng: nb[2], how: 'calibrado'} : null;
+  }
+
+  // 2) ajuste "número ≈ metros" em cada trecho da rua; escolhe o trecho cuja faixa de números cobre a casa
+  const fit = Q => {
+    const mx = Q.reduce((s, c) => s + c.pos, 0) / Q.length, my = Q.reduce((s, c) => s + c.n, 0) / Q.length;
+    const sxx = Q.reduce((s, c) => s + (c.pos - mx) ** 2, 0), sxy = Q.reduce((s, c) => s + (c.pos - mx) * (c.n - my), 0);
+    return {mx, my, b: sxx > 0 ? sxy / sxx : 0};
+  };
+  const cand = chains.map(c => {
+    const total = projectOn(c, c[c.length - 1]).total;
+    const P = cal.map(p => ({n: p[0], ...projectOn(c, {lat: p[1], lng: p[2]})})).filter(p => p.d < 60);
+    let F = null;
+    if (P.length >= 2) {
+      F = fit(P);
+      if (P.length >= 4 && F.b) { const Q = P.filter(p => Math.abs(F.my + F.b * (p.pos - F.mx) - p.n) < 150); if (Q.length >= 2 && Q.length < P.length) F = fit(Q); }
+      if (!(Math.abs(F.b) > 0.5 && Math.abs(F.b) < 2)) F = null;
+    }
+    const ns = P.map(p => p.n), gapN = P.length ? (n < Math.min(...ns) ? Math.min(...ns) - n : n > Math.max(...ns) ? n - Math.max(...ns) : 0) : Infinity;
+    return {c, total, P, F, gapN, w: Math.min(...c.map(p => mts(p, SC))) - total * 0.3};
+  });
+  cand.sort((a, b) => (a.gapN - b.gapN) || (a.w - b.w));
+  const k = cand[0], fromStart = mts(k.c[0], SC) <= mts(k.c[k.c.length - 1], SC);
+  let pos, how = 'regra';
+  if (k.F) { pos = k.F.mx + (n - k.F.my) / k.F.b; how = 'calibrado'; }
+  else if (k.P.length === 1) pos = k.P[0].pos + (fromStart ? 1 : -1) * (n - k.P[0].n);
+  else pos = fromStart ? n : k.total - n; // regra geral: 1 número ≈ 1 metro a partir da ponta mais perto do centro
+  pos = Math.max(0, Math.min(k.total, pos));
+  return {...pointAt(k.c, pos), how};
+}
+
+async function geocodeStop(s) {
+  const city = 'São Carlos, SP';
+  const num = extractNumber(s.raw); const queries = [];
+  const pinned = geoCache['pin:' + norm(s.raw)]; // lugar marcado à mão em outro dia
+  if (pinned) { s.lat = pinned.lat; s.lng = pinned.lng; s.geo = 'manual'; return true; }
+  const known = S.freq?.h?.[norm(s.raw)]; // casa já entregue antes: usa o lugar guardado
+  if (known?.lat != null) { s.lat = known.lat; s.lng = known.lng; s.geo = known.src === 'gps' ? 'gps' : 'ok'; if (known.street) s.street = known.street; if (known.bairro) s.bairro = known.bairro; return true; }
+  let netErr = 0;
+  const cep = s.raw.match(/\b(\d{5})-?(\d{3})\b/);
+  let viaStreet = null;
+  if (cep) {
+    try {
+      const j = await fetchJSON(`https://viacep.com.br/ws/${cep[1]}${cep[2]}/json/`, 8000, 2);
+      if (!j.erro && norm(j.localidade) === 'sao carlos') {
+        viaStreet = j.logradouro || null;
+        s.street = j.logradouro || s.street; s.bairro = j.bairro || '';
+        if (j.logradouro) queries.push(`${j.logradouro}${num !== 's/n' ? ', ' + num : ''}, ${j.localidade}, ${j.uf}`);
+        queries.push(`${j.logradouro ? j.logradouro + ', ' : ''}${j.bairro ? j.bairro + ', ' : ''}${j.localidade}, ${j.uf}`);
+      }
+    } catch (e) { netErr++; }
+  }
+  // 1º: mapa embutido (instantâneo, funciona sem sinal)
+  const local = matchStreet(viaStreet || streetText(s.raw));
+  if (local) {
+    const chains = localChains(local);
+    const h = num !== 's/n' ? await houseByNumber(local, num) : null;
+    if (h && inSC(h)) { s.lat = h.lat; s.lng = h.lng; s.geo = h.how === 'exato' ? 'ok' : 'est'; s.street = local; delete s.netErr; return true; }
+    if (chains?.length) { const c = chains[0], mid = pointAt(c, projectOn(c, c[c.length - 1]).total / 2); s.lat = mid.lat; s.lng = mid.lng; s.geo = 'approx'; s.street = local; delete s.netErr; return true; }
+  }
+  // 2º: busca pela internet (rua que não está no mapa embutido)
+  if (!queries.length) {
+    let base = spellStreet(s.raw).replace(/\b(ap(to|artamento)?|bl(oco)?|sala|casa\s*\d+|fundos|lote|lt|qd|quadra)\b\.?\s*[\w-]*/gi, ' ').replace(/\s+/g, ' ').trim();
+    if (city && !norm(base).includes(norm(city.split(',')[0]))) base += ', ' + city;
+    queries.push(base);
+    const noNum = base.replace(/,\s*(?:n[º°o]\.?\s*)?\d{1,5}[a-z]?\b/i, '').replace(/\s(?:n[º°o]\.?\s*)?\d{1,5}[a-z]?(?=\s|,|$)/i, '');
+    if (noNum !== base) queries.push(noNum);
+  }
+  for (let i = 0; i < queries.length; i++) {
+    let r = null;
+    try { r = await nominatim(queries[i]); } catch (e) { netErr++; }
+    if (!r) { try { r = await photon(queries[i]); } catch (e) { netErr++; } }
+    if (r) {
+      delete s.netErr;
+      s.lat = r.lat; s.lng = r.lng; s.geo = (i === 0 && (r.hasNum || num === 's/n')) ? 'ok' : 'approx';
+      if (r.road) s.street = spellStreet(r.road); if (r.bairro) s.bairro = r.bairro;
+      if (s.geo === 'approx' && num !== 's/n') { // achou só a rua: estima a casa pelo número
+        const h = await houseByNumber(s.street, num);
+        if (h && inSC(h)) { s.lat = h.lat; s.lng = h.lng; s.geo = h.how === 'exato' ? 'ok' : 'est'; }
+      }
+      return true;
+    }
+  }
+  if (netErr) { s.geo = 'pending'; s.netErr = true; return false; } // foi o sinal, não o endereço: tenta de novo depois
+  s.geo = 'fail'; delete s.netErr; return false;
+}
+let geocoding = false, geocodeP = null;
+function geocodeAll() { // se já estiver localizando, devolve a mesma tarefa (ninguém otimiza pela metade)
+  if (geocoding) return geocodeP;
+  const todo = S.stops.filter(s => s.lat == null);
+  if (!todo.length) return Promise.resolve(true);
+  geocoding = true;
+  geocodeP = (async () => {
+    const box = $('#geoProg'); box.style.display = '';
+    let ok = 0, lastPaint = 0;
+    try {
+      for (let i = 0; i < todo.length; i++) {
+        if (Date.now() - lastPaint > 250 || i === todo.length - 1) {
+          box.innerHTML = `📍 Localizando ${i + 1} de ${todo.length}…<div class="hint">${esc(todo[i].raw)}</div><div class="progress"><i style="width:${(i / todo.length) * 100}%"></i></div>`;
+        }
+        if (await geocodeStop(todo[i])) ok++;
+        if (Date.now() - lastPaint > 250) { save(); renderStops(); lastPaint = Date.now(); }
+      }
+    } finally { box.style.display = 'none'; geocoding = false; save(); }
+    const net = todo.filter(s => s.netErr).length, fail = todo.filter(s => s.geo === 'fail').length;
+    toast(net ? `📶 Sem sinal: ${net} endereço(s) ficaram para depois — o app tenta de novo quando a internet voltar`
+      : fail ? `${ok} localizados, ${fail} não achados — corrija o texto ou marque no mapa` : `Todos os ${ok} endereços localizados ✔`, 4500);
+    renderAll();
+    return fail === 0 && net === 0;
+  })();
+  return geocodeP;
+}
+window.addEventListener('online', () => { if (S.stops.some(s => s.lat == null && s.geo === 'pending')) { toast('📶 Internet voltou — localizando o que faltou'); geocodeAll(); } });
+
+/* =========================================================
+   OTIMIZADOR
+   1) separa as paradas em regiões (k-means geográfico)
+   2) define a ordem das regiões (vizinho mais próximo + 2-opt)
+   3) dentro de cada região: vizinho mais próximo + 2-opt + Or-opt,
+      saindo do fim da região anterior e terminando perto da próxima
+   Distâncias: reais pelas ruas (OSRM) quando possível; senão linha reta × 1,35
+   ========================================================= */
+function kmeans(pts, k) {
+  const lat0 = pts.reduce((a, p) => a + p.lat, 0) / pts.length, cx = Math.cos(lat0 * Math.PI / 180);
+  const P = pts.map(p => [p.lng * cx, p.lat]);
+  const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+  const mean = [P.reduce((a, p) => a + p[0], 0) / P.length, P.reduce((a, p) => a + p[1], 0) / P.length];
+  let C = [P.reduce((b, p) => d2(p, mean) > d2(b, mean) ? p : b, P[0]).slice()];
+  while (C.length < k) { // inicia pelos pontos mais afastados (determinístico)
+    let best = null, bd = -1;
+    for (const p of P) { const d = Math.min(...C.map(c => d2(p, c))); if (d > bd) { bd = d; best = p; } }
+    C.push(best.slice());
+  }
+  let A = new Array(P.length).fill(0);
+  for (let it = 0; it < 60; it++) {
+    let moved = false;
+    P.forEach((p, i) => { let bi = 0, bd = Infinity; C.forEach((c, j) => { const d = d2(p, c); if (d < bd) { bd = d; bi = j; } }); if (A[i] !== bi) { A[i] = bi; moved = true; } });
+    C = C.map((c, j) => { const m = P.filter((_, i) => A[i] === j); return m.length ? [m.reduce((a, p) => a + p[0], 0) / m.length, m.reduce((a, p) => a + p[1], 0) / m.length] : c; });
+    if (!moved && it > 0) break;
+  }
+  return A;
+}
+function twoOpt(seq, fixedEnd, D) {
+  let any = false, improved = true; const n = seq.length, last = fixedEnd ? n - 2 : n - 1;
+  while (improved) {
+    improved = false;
+    for (let i = 1; i < last; i++) for (let k = i + 1; k <= last; k++) {
+      const a = seq[i - 1], b = seq[i], c = seq[k], e = seq[k + 1];
+      if (D(a, c) + D(b, e) - D(a, b) - D(c, e) < -1e-9) {
+        for (let x = i, y = k; x < y; x++, y--) [seq[x], seq[y]] = [seq[y], seq[x]];
+        improved = any = true;
+      }
+    }
+  }
+  return any;
+}
+function orOpt(seq, fixedEnd, D) {
+  let any = false;
+  for (let len = 1; len <= 3; len++) {
+    let i = 1, guard = 0;
+    while (i + len - 1 <= (fixedEnd ? seq.length - 2 : seq.length - 1) && guard++ < 5000) {
+      const j = i + len - 1, p = seq[i - 1], nx = seq[j + 1], s0 = seq[i], s1 = seq[j];
+      const gain = D(p, s0) + D(s1, nx) - D(p, nx);
+      let best = null, bestAdd = gain - 1e-9;
+      for (let q = 0; q < seq.length; q++) {
+        if (q >= i - 1 && q <= j) continue;
+        const u = seq[q], v = seq[q + 1];
+        if (v === undefined && fixedEnd) continue;
+        const a1 = D(u, s0) + D(s1, v) - D(u, v), a2 = D(u, s1) + D(s0, v) - D(u, v);
+        if (a1 < bestAdd) { bestAdd = a1; best = {q, rev: false}; }
+        if (len > 1 && a2 < bestAdd) { bestAdd = a2; best = {q, rev: true}; }
+      }
+      if (best) {
+        const seg = seq.splice(i, len); if (best.rev) seg.reverse();
+        const q = best.q > j ? best.q - len : best.q;
+        seq.splice(q + 1, 0, ...seg); any = true;
+      } else i++;
+    }
+  }
+  return any;
+}
+function solvePath(ids, startId, endId, D) {
+  const rest = new Set(ids); const seq = [startId]; let cur = startId;
+  while (rest.size) { let best = null, bd = Infinity; for (const x of rest) { const v = D(cur, x); if (v < bd) { bd = v; best = x; } } seq.push(best); rest.delete(best); cur = best; }
+  const fixedEnd = endId != null; if (fixedEnd) seq.push(endId);
+  for (let r = 0; r < 40; r++) { const a = twoOpt(seq, fixedEnd, D), b = orOpt(seq, fixedEnd, D); if (!a && !b) break; }
+  return fixedEnd ? seq.slice(1, -1) : seq.slice(1);
+}
+async function osrmTable(nodes) {
+  const coords = nodes.map(p => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
+  const j = await fetchJSON(`https://router.project-osrm.org/table/v1/driving/${coords}?annotations=distance`, 20000, 3); if (j.code !== 'Ok') throw new Error(j.code);
+  return j.distances.map(row => row.map(v => v == null ? null : v / 1000));
+}
+async function osrmRoute(points) {
+  const geom = []; let km = 0;
+  for (let i = 0; i < points.length - 1; i += 49) {
+    const chunk = points.slice(i, i + 50); if (chunk.length < 2) break;
+    const coords = chunk.map(p => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
+    const j = await fetchJSON(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`, 20000, 3); if (j.code !== 'Ok') throw new Error(j.code);
+    km += j.routes[0].distance / 1000;
+    j.routes[0].geometry.coordinates.forEach(c => geom.push([+c[1].toFixed(5), +c[0].toFixed(5)]));
+  }
+  return {geom, km};
+}
+function getPos(timeout = 10000) {
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation) return rej(new Error('sem GPS'));
+    navigator.geolocation.getCurrentPosition(p => res({lat: p.coords.latitude, lng: p.coords.longitude}), rej, {enableHighAccuracy: true, timeout, maximumAge: 60000});
+  });
+}
+/* ---- Motor de rota: respeita mão única (ir de A→B pode custar diferente de B→A) ---- */
+function routeCost(seq, d) { let c = 0; for (let i = 0; i < seq.length - 1; i++) c += d(seq[i], seq[i + 1]); return c; }
+function improveAsym(seq, d, fixedEnd) { // 2-opt e Or-opt medindo os km reais em cada sentido; seq[0] fica fixo
+  const n = seq.length, last = fixedEnd ? n - 2 : n - 1;
+  for (let guard = 0; guard < 400; guard++) {
+    const F = [0], B = [0];
+    for (let i = 1; i < n; i++) { F[i] = F[i - 1] + d(seq[i - 1], seq[i]); B[i] = B[i - 1] + d(seq[i], seq[i - 1]); }
+    let moved = false;
+    // 2-opt: percorrer o trecho i..k ao contrário
+    for (let i = 1; i < last && !moved; i++) for (let k = i + 1; k <= last; k++) {
+      const a = seq[i - 1], b = seq[i], c = seq[k], e = seq[k + 1];
+      const old = d(a, b) + (F[k] - F[i]) + (e !== undefined ? d(c, e) : 0);
+      const nw = d(a, c) + (B[k] - B[i]) + (e !== undefined ? d(b, e) : 0);
+      if (nw < old - 1e-9) { for (let x = i, y = k; x < y; x++, y--) [seq[x], seq[y]] = [seq[y], seq[x]]; moved = true; break; }
+    }
+    if (moved) continue;
+    // Or-opt: tirar um trecho de 1 a 3 casas e encaixar em outro lugar (no mesmo sentido ou invertido)
+    for (let len = 1; len <= 3 && !moved; len++) for (let i = 1; i + len - 1 <= last && !moved; i++) {
+      const j = i + len - 1, p = seq[i - 1], q = seq[j + 1], s0 = seq[i], s1 = seq[j];
+      const gain = d(p, s0) + (q !== undefined ? d(s1, q) - d(p, q) : 0);
+      const inner = F[j] - F[i], innerRev = B[j] - B[i];
+      for (let t = 0; t < n; t++) {
+        if (t >= i - 1 && t <= j) continue;
+        const u = seq[t], v = seq[t + 1];
+        if (v === undefined && fixedEnd) continue;
+        const base = v !== undefined ? -d(u, v) : 0;
+        const add1 = d(u, s0) + (v !== undefined ? d(s1, v) : 0) + base;
+        const add2 = len > 1 ? d(u, s1) + (innerRev - inner) + (v !== undefined ? d(s0, v) : 0) + base : Infinity;
+        if (Math.min(add1, add2) < gain - 1e-9) {
+          const seg = seq.splice(i, len); if (add2 < add1) seg.reverse();
+          seq.splice(t > j ? t - len + 1 : t + 1, 0, ...seg); moved = true; break;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+  return seq;
+}
+function searchRoute(seed, d, fixedEnd, ms) { // busca intensiva: embaralha um pedaço e melhora de novo, por "ms" milissegundos
+  let cur = improveAsym(seed.slice(), d, fixedEnd), cc = routeCost(cur, d), best = cur.slice(), bc = cc;
+  const lo = 1, hi = fixedEnd ? cur.length - 1 : cur.length; if (hi - lo < 8) return best;
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    const s = cur.slice(), span = hi - lo;
+    const p1 = lo + Math.floor(Math.random() * (span - 3)), p2 = Math.min(hi - 2, p1 + 1 + Math.floor(Math.random() * Math.min(30, span))), p3 = Math.min(hi - 1, p2 + 1 + Math.floor(Math.random() * Math.min(30, span)));
+    if (!(p1 < p2 && p2 < p3)) continue;
+    const s2 = [...s.slice(0, p1), ...s.slice(p2, p3), ...s.slice(p1, p2), ...s.slice(p3)];
+    improveAsym(s2, d, fixedEnd); const c2 = routeCost(s2, d);
+    if (c2 < cc - 1e-9 || Math.random() < 0.02) { cur = s2; cc = c2; if (c2 < bc - 1e-9) { best = s2.slice(); bc = c2; } }
+  }
+  return best;
+}
+function nnSeed(ids, start, d) { const rest = new Set(ids), s = [start]; let c = start; while (rest.size) { let b = null, bd = Infinity; for (const x of rest) { const v = d(c, x); if (v < bd) { bd = v; b = x; } } s.push(b); rest.delete(b); c = b; } return s; }
+function cutRegions(legs, k) { // corta a rota em k trechos seguidos, nos "pulos" mais longos perto do tamanho ideal
+  const n = legs.length, cuts = []; if (k <= 1) return new Array(n).fill(0);
+  for (let r = 1; r < k; r++) {
+    const target = Math.round(r * n / k), win = Math.max(1, Math.round(n / k * 0.35)), from = Math.max((cuts.at(-1) || 0) + 2, target - win), to = Math.min(n - 2, target + win);
+    let bi = Math.max(from, Math.min(to, target)); for (let i = from; i <= to; i++) if (legs[i] > legs[bi]) bi = i;
+    cuts.push(bi);
+  }
+  return legs.map((_, i) => cuts.filter(c => c <= i).length);
+}
+async function roadMatrix(nodes, onProg) { // km pelas ruas entre todos os pontos (blocos de 50 quando passa de 100)
+  const N = nodes.length;
+  if (N <= 100) { const M = await osrmTable(nodes); return {M, ok: 1, tot: 1}; }
+  const B = 50, M = [...Array(N)].map(() => new Array(N).fill(null)); let ok = 0, tot = 0;
+  const blocks = []; for (let i = 0; i < N; i += B) for (let j = 0; j < N; j += B) blocks.push([i, j]);
+  for (const [i, j] of blocks) {
+    const si = [], dj = []; for (let x = i; x < Math.min(i + B, N); x++) si.push(x); for (let y = j; y < Math.min(j + B, N); y++) dj.push(y);
+    const idx = i === j ? si : si.concat(dj);
+    const coords = idx.map(t => `${nodes[t].lng.toFixed(6)},${nodes[t].lat.toFixed(6)}`).join(';');
+    const src = si.map((_, t) => t).join(';'), dst = (i === j ? si.map((_, t) => t) : dj.map((_, t) => si.length + t)).join(';');
+    tot++; onProg?.(tot, blocks.length);
+    try {
+      const jj = await fetchJSON(`https://router.project-osrm.org/table/v1/driving/${coords}?annotations=distance&sources=${src}&destinations=${dst}`, 20000, 3);
+      if (jj.code !== 'Ok') throw new Error(jj.code);
+      si.forEach((a, x) => dj.forEach((b, y) => { const v = jj.distances[x][y]; M[a][b] = v == null ? null : v / 1000; })); ok++;
+    } catch (e) { console.warn('bloco', i, j, e); }
+  }
+  if (!ok) throw new Error('sem rotas');
+  return {M, ok, tot};
+}
+async function osrmTripSeed(nodes) { // segunda opinião: o resolvedor do próprio serviço de rotas (até 100 pontos)
+  const coords = nodes.map(p => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
+  const j = await fetchJSON(`https://router.project-osrm.org/trip/v1/driving/${coords}?source=first&roundtrip=true&overview=false`, 20000, 2);
+  if (j.code !== 'Ok') throw new Error(j.code);
+  return j.waypoints.map((w, i) => ({i, o: w.waypoint_index})).sort((a, b) => a.o - b.o).map(x => x.i);
+}
+
+let optimizing = false;
+async function optimize() {
+  if (optimizing) return;
+  if (geocoding || S.stops.some(s => s.lat == null && s.geo === 'pending')) { toast('⏳ Terminando de localizar os endereços antes de otimizar…'); await geocodeAll(); }
+  const semLocal = S.stops.filter(s => s.lat == null && s.status !== 'done').length;
+  if (semLocal) toast(`⚠️ ${semLocal} endereço(s) sem local ficaram FORA da rota — corrija ou marque no mapa`, 5000);
+  const list = S.stops.filter(s => s.lat != null && s.status !== 'done');
+  if (!list.length) return toast('Nenhuma parada localizada para otimizar');
+  optimizing = true; const btns = document.querySelectorAll('[data-act=optimize]'); const say = t => btns.forEach(b => b.textContent = t);
+  btns.forEach(b => b.disabled = true); say('⏳ Otimizando…');
+  try {
+    let start = S.settings.start;
+    if (!start) { try { start = await getPos(8000); } catch (e) {} }
+    const nodes = list.map(s => ({lat: s.lat, lng: s.lng}));
+    let startIdx;
+    if (start) { nodes.unshift(start); startIdx = 0; }
+    else { // sem ponto de partida: começa pela casa mais na ponta
+      const m = {lat: nodes.reduce((a, p) => a + p.lat, 0) / nodes.length, lng: nodes.reduce((a, p) => a + p.lng, 0) / nodes.length};
+      startIdx = nodes.reduce((b, p, i) => hav(p, m) > hav(nodes[b], m) ? i : b, 0);
+    }
+    const off = start ? 1 : 0, N = nodes.length;
+
+    // km reais pelas ruas (mão única incluída); sem sinal: estimativa
+    let M = null, src = 'estimativa';
+    if (S.settings.useRoads && N >= 2) {
+      try {
+        const r = await roadMatrix(nodes, (a, b) => say(`⏳ Ruas ${a}/${b}…`));
+        M = r.M; src = r.ok === r.tot ? 'ruas' : 'ruas (parcial)';
+      } catch (e) { console.warn('matriz', e); }
+    }
+    const f = S.settings.roadFactor;
+    const d = (a, b) => { if (a === b) return 0; const v = M?.[a]?.[b]; return v != null ? v : hav(nodes[a], nodes[b]) * f; };
+
+    // sementes: "casa mais perto" + (com sinal) a rota do serviço externo; depois busca intensiva em cada uma
+    say('⏳ Procurando a melhor ordem…');
+    const ids = [...Array(N).keys()].filter(i => i !== startIdx);
+    const roundTrip = !!(S.settings.roundTrip && start);
+    const close = s => roundTrip ? [...s, startIdx] : s;
+    const seeds = [close(nnSeed(ids, startIdx, d))];
+    const keyNode = new Map(list.map((s, i) => [s.key, i + off]));
+    for (const q of (S.freq?.seqs || []).slice(-5)) { // como você fez nos outros dias com as mesmas casas
+      const known = [...new Set(q.keys.map(k => keyNode.get(k)).filter(x => x != null && x !== startIdx))];
+      if (known.length < Math.max(5, ids.length * 0.3)) continue;
+      const sq = [startIdx, ...known];
+      for (const x of ids) if (!sq.includes(x)) { // casas novas entram onde custa menos
+        let bi = sq.length, bc2 = Infinity;
+        for (let t = 0; t < sq.length; t++) { const v = sq[t + 1]; const add = d(sq[t], x) + (v !== undefined ? d(x, v) - d(sq[t], v) : 0); if (add < bc2) { bc2 = add; bi = t + 1; } }
+        sq.splice(bi, 0, x);
+      }
+      seeds.push(close(sq));
+    }
+    if (src === 'ruas' && N <= 100 && start) { try { const t = await osrmTripSeed(nodes); seeds.push(close(t)); if (!roundTrip) seeds.push([t[0], ...t.slice(1).reverse()]); } catch (e) {} }
+    const budget = Math.min(4000, 800 + N * 20);
+    const ranked = seeds.map(sd => { const r = improveAsym(sd.slice(), d, roundTrip); return {r, c: routeCost(r, d)}; }).sort((a, b) => a.c - b.c).slice(0, 2);
+    let best = null, bc = Infinity;
+    for (const {r: sd} of ranked) { const r = searchRoute(sd, d, roundTrip, budget / ranked.length); const c = routeCost(r, d); if (c < bc) { bc = c; best = r; } }
+    const order = (roundTrip ? best.slice(1, -1) : best.slice(1));
+    const seq = start ? order : [startIdx, ...order];
+
+    // regiões A, B, C… = trechos seguidos da rota (cortados nos pulos mais longos)
+    const n = seq.length;
+    const k = S.settings.regions === 'auto' ? Math.max(1, Math.min(8, Math.round(n / 12))) : Math.min(n, +S.settings.regions);
+    const legs = seq.map((x, i) => i === 0 ? (start ? d(0, x) : 0) : d(seq[i - 1], x));
+    const reg = cutRegions(legs, k);
+    const km = bc;
+
+    // grava
+    S.stops.forEach(s => { if (s.status !== 'done') { s.order = null; s.region = null; } });
+    seq.forEach((x, i) => { const s = list[x - off]; s.order = i + 1; s.region = reg[i]; s.legKm = +legs[i].toFixed(3); });
+    S.route = {at: Date.now(), km, src, start, regions: Math.max(...reg) + 1, ids: seq.map(x => list[x - off].id), geom: null, roadKm: null};
+    saveNow(); renderAll();
+    toast(`Rota pronta: ${n} paradas em ${S.route.regions} região(ões) · ${fmt(km)} km${semLocal ? ` · ⚠️ ${semLocal} sem local ficaram fora` : ''}${src !== 'ruas' ? ' · km estimado (sinal fraco)' : ''}`, 5000);
+    showTab('route');
+
+    // desenho da rota pelas ruas (em segundo plano)
+    if (S.settings.useRoads) {
+      const pts = []; if (start) pts.push(start); seq.forEach(x => pts.push(nodes[x])); if (roundTrip) pts.push(start);
+      osrmRoute(pts).then(({geom, km: rk}) => { if (S.route && S.route.at) { S.route.geom = geom; S.route.roadKm = rk; try { localStorage.setItem(LSGEOM, JSON.stringify({at: S.route.at, geom})); } catch (e) {} save(); renderAll(); } }).catch(e => console.warn('OSRM route', e));
+    }
+  } finally {
+    optimizing = false; btns.forEach(b => { b.disabled = false; b.textContent = '⚡ Otimizar rota'; });
+  }
+}
+
+/* =========================================================
+   Cálculos de km, combustível e tempo
+   ========================================================= */
+function routeStops() { if (!S.route) return []; const m = new Map(S.stops.map(s => [s.id, s])); return S.route.ids.map(id => m.get(id)).filter(Boolean); }
+function planKm() { return S.route ? (S.route.roadKm || S.route.km) : 0; }
+function fuel(km) { const kpl = +S.settings.kmPerL; const L = kpl > 0 ? km / kpl : 0; return {L, R: L * +S.settings.fuelPrice}; }
+function realKm() { return {km: planKm(), src: 'rota'}; }
+function counts() {
+  const all = S.stops, pk = all.reduce((a, s) => a + pkCount(s), 0);
+  const done = all.filter(s => s.status === 'done'), fail = all.filter(s => s.status === 'fail');
+  const lat = all.filter(s => s.status === 'pending' && s.later), why = {};
+  fail.forEach(s => { const r = s.reason || 'other'; why[r] = (why[r] || 0) + pkCount(s); });
+  return {stops: all.length, pk, done: done.length, pkDone: done.reduce((a, s) => a + pkCount(s), 0), fail: fail.length, pkFail: fail.reduce((a, s) => a + pkCount(s), 0),
+    later: lat.length, pkLater: lat.reduce((a, s) => a + pkCount(s), 0), why};
+}
+
+/* =========================================================
+   Telas
+   ========================================================= */
+function renderHeader() {
+  const c = counts();
+  $('#hdrKpi').innerHTML = c.stops ? `<b>${c.pkDone}/${c.pk}</b> pacotes<br>${S.route ? fmt(planKm()) + ' km' : c.stops + ' paradas'}` : '';
+}
+function renderStart() {
+  const st = S.settings.start;
+  $('#startCard').innerHTML = `<h2>🏁 Ponto de partida</h2>
+    <div class="sub" style="color:var(--mut);font-size:13px;margin-bottom:8px">${st ? esc(S.settings.startLabel || `${st.lat.toFixed(5)}, ${st.lng.toFixed(5)}`) : 'Não definido — a rota começa onde você estiver ao otimizar.'}</div>
+    <div class="actions"><button class="btn small" data-act="start-gps">📡 Minha localização</button><button class="btn small" data-act="start-addr">✍️ Endereço</button><button class="btn small" data-act="start-map">📌 No mapa</button></div>`;
+}
+function renderPlatChips() {
+  $('#qty').textContent = curQty;
+}
+function renderStops() {
+  const c = counts();
+  const multi = S.stops.filter(s => pkCount(s) > 1).length;
+  const nf = S.stops.filter(s => s.geo === 'fail').length, np = S.stops.filter(s => s.geo === 'pending').length;
+  $('#stopsSummary').innerHTML = S.stops.length ? `
+    <div class="grid3"><div class="stat"><b>${c.stops}</b><small>casas</small></div><div class="stat"><b>${c.pk}</b><small>pacotes</small></div><div class="stat"><b>${multi}</b><small>casas c/ 2+</small></div></div>
+    ${np ? `<p class="hint">⏳ ${np} endereço(s) ainda não localizados — toque em <b>Localizar</b>.</p>` : ''}
+    ${nf ? `<p class="hint" style="color:#fca5a5">⚠️ ${nf} não encontrado(s): corrija o texto ou marque no mapa.</p>` : ''}
+    ${S.route ? `<p class="hint">✅ Rota otimizada. Adicionou algo novo? Otimize de novo.</p>` : ''}` : `<div class="empty">Nenhuma parada ainda.<br>Digite os endereços acima ou cole a lista do app da plataforma.</div>`;
+
+  const geoIcon = {ok: '📍', est: '📍', gps: '🎯', approx: '≈', fail: '⚠️', pending: '⏳', manual: '📌'};
+  const sorted = [...S.stops].sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9));
+  $('#stopList').innerHTML = sorted.map(s => {
+    const n = pkCount(s);
+    return `<div class="item ${s.status === 'done' ? 'done' : ''}">
+      ${s.region != null ? `<span class="reg" style="background:${RCOL[s.region % 8]}">${LET[s.region]}</span>` : `<span class="reg" style="background:#334155">–</span>`}
+      <div class="tx"><div>${s.order ? `<b>${s.order}.</b> ` : ''}${esc(s.raw)}</div>
+      <div class="sub"><span class="geo-${['manual', 'est', 'gps'].includes(s.geo) ? 'ok' : s.geo}">${geoIcon[s.geo] || ''} ${s.geo === 'approx' ? 'aprox. (meio da rua)' : s.geo === 'est' ? esc(s.bairro || s.street) + ' · nº estimado' : s.geo === 'gps' ? esc(s.bairro || s.street) + ' · posição pelo GPS' : s.geo === 'fail' ? 'não encontrado' : s.geo === 'pending' ? 'a localizar' : esc(s.bairro || s.street)}</span> · ${pkTags(s)}${whyTag(s)}</div></div>
+      <div class="stepper" style="gap:2px"><button data-act="pk-" data-id="${s.id}" style="width:34px;height:34px;font-size:18px">−</button><span class="badge ${n > 1 ? 'multi' : ''}">${n}</span><button data-act="pk+" data-id="${s.id}" style="width:34px;height:34px;font-size:18px">+</button></div>
+      <button class="btn small" data-act="menu" data-id="${s.id}">⋯</button>
+    </div>`;
+  }).join('');
+}
+
+function groupRoute() {
+  const rs = routeStops(); const regions = [];
+  rs.forEach(s => {
+    const R = regions[s.region] ||= {idx: s.region, stops: [], streets: new Map()};
+    R.stops.push(s);
+    const key = norm(s.street) || '?';
+    if (!R.streets.has(key)) R.streets.set(key, {name: s.street, bairro: s.bairro, houses: []});
+    R.streets.get(key).houses.push(s);
+  });
+  return regions.filter(Boolean);
+}
+// Pendentes na ordem de visita; "voltar depois" vai para o fim (quem adiou mais vezes fica por último)
+function pendingOrdered() {
+  return routeStops().filter(s => s.status === 'pending').sort((a, b) => (a.later || 0) - (b.later || 0) || a.order - b.order);
+}
+function nextStop() { return pendingOrdered()[0]; }
+const REASONS = {absent: 'Ninguém em casa', address: 'Endereço errado', refused: 'Recusado', other: 'Outro motivo'};
+const whyTag = s => s.status === 'fail' ? `<span class="why">${esc(REASONS[s.reason] || 'Não entregue')}</span>`
+  : (s.status === 'pending' && s.later) ? `<span class="why later">🔁 voltar depois${s.later > 1 ? ' (' + s.later + 'x)' : ''}</span>` : '';
+function renderRoute() {
+  if (!S.route) {
+    $('#nextCard').innerHTML = `<div class="card empty">Ainda não há rota.<br><br><button class="btn primary" data-act="optimize">⚡ Otimizar rota</button></div>`;
+    $('#regionTable').style.display = 'none'; $('#regionList').innerHTML = ''; return;
+  }
+  $('#regionTable').style.display = '';
+  const rs = routeStops(); const nx = nextStop(); const total = rs.length;
+  if (nx) {
+    const n = pkCount(nx);
+    $('#nextCard').innerHTML = `<div class="card next">
+      <div class="row" style="justify-content:space-between"><span style="flex:0"><span class="reg" style="background:${RCOL[nx.region % 8]}">${LET[nx.region]}</span></span><span style="color:var(--mut);font-size:13px;text-align:right">Parada ${nx.order} de ${total}</span></div>
+      <div class="addr">${esc(nx.raw)}</div>${whyTag(nx) ? `<div style="margin:-2px 0 6px">${whyTag(nx)}</div>` : ''}
+      <div class="pk">${n > 1 ? `⚠️ <b>${n} PACOTES nesta casa</b>` : '1 pacote'}</div>
+      <div class="grid2" style="margin-top:12px">
+        <button class="btn primary" data-act="done" data-id="${nx.id}">✅ Entregue</button>
+        <button class="btn bad" data-act="fail" data-id="${nx.id}">❌ Não entregue</button>
+        <a class="btn blue" href="${wazeUrl(nx)}" target="_blank" rel="noopener">🧭 Waze</a>
+        <a class="btn" href="${gmapsUrl(nx)}" target="_blank" rel="noopener">🗺️ Google Maps</a>
+      </div>
+      <a class="btn small block" style="margin-top:8px" href="${gmapsMulti()}" target="_blank" rel="noopener">Abrir as próximas 10 paradas no Google Maps</a>
+    </div>`;
+  } else {
+    $('#nextCard').innerHTML = `<div class="card next"><div class="addr">🎉 Todas as paradas concluídas!</div><p class="hint">Vá em ⛽ Gastos para fechar o dia.</p></div>`;
+  }
+  const G = groupRoute(); const km = planKm();
+  $('#regionTable').innerHTML = `<h2>🧭 Regiões <small style="color:var(--mut);font-weight:500">· ${fmt(km)} km ${S.route.src === 'ruas' || S.route.roadKm ? 'pelas ruas' : 'estimados'}</small></h2>
+    <table class="tbl"><tr><th>Região</th><th>Ruas</th><th>Casas</th><th>Pacotes</th><th>Feitas</th></tr>
+    ${G.map(R => { const pk = R.stops.reduce((a, s) => a + pkCount(s), 0), dn = R.stops.filter(s => s.status !== 'pending').length;
+      return `<tr><td><span class="reg" style="background:${RCOL[R.idx % 8]};width:24px;height:24px">${LET[R.idx]}</span></td><td>${R.streets.size}</td><td>${R.stops.length}</td><td><b>${pk}</b></td><td>${dn}/${R.stops.length}</td></tr>`; }).join('')}
+    </table>`;
+  const openReg = nx ? nx.region : -1;
+  $('#regionList').innerHTML = G.map(R => {
+    const pk = R.stops.reduce((a, s) => a + pkCount(s), 0);
+    return `<details class="reg-sec" ${R.idx === openReg ? 'open' : ''}><summary>
+      <span class="reg" style="background:${RCOL[R.idx % 8]}">${LET[R.idx]}</span>
+      <div style="flex:1"><b>Região ${LET[R.idx]}</b><div class="sub" style="color:var(--mut);font-size:12px">${R.stops.length} casas · ${pk} pacotes · ${R.streets.size} ruas</div></div><span>▾</span></summary>
+      ${[...R.streets.values()].map(st => { const spk = st.houses.reduce((a, s) => a + pkCount(s), 0);
+        return `<div class="street"><h4><span>🛣️ ${esc(st.name)}${st.bairro ? ` <small>· ${esc(st.bairro)}</small>` : ''}</span><small>${st.houses.length} casa${st.houses.length > 1 ? 's' : ''} · ${spk} pct</small></h4>
+        ${st.houses.map(s => { const n = pkCount(s);
+          return `<div class="house ${s.status}"><span class="badge">${s.order}</span>
+            <div class="tx"><div>nº <b>${esc(s.number)}</b> <span class="sub" style="color:var(--mut);font-size:12px">${esc(s.raw)}</span></div><div>${pkTags(s)}${whyTag(s)}</div></div>
+            <span class="badge ${n > 1 ? 'multi' : ''}" title="pacotes">${n}</span>
+            ${s.status === 'pending' ? `<button class="btn small primary" data-act="done" data-id="${s.id}">✓</button><button class="btn small bad" data-act="fail" data-id="${s.id}">✕</button>` : `<button class="btn small" data-act="undo" data-id="${s.id}">${s.status === 'done' ? '✅' : '❌'} ↺</button>`}
+          </div>`; }).join('')}</div>`; }).join('')}
+    </details>`;
+  }).join('');
+}
+const wazeUrl = s => `https://waze.com/ul?ll=${s.lat},${s.lng}&navigate=yes`;
+const gmapsUrl = s => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=driving`;
+function gmapsMulti() {
+  const p = pendingOrdered().slice(0, 10); if (!p.length) return '#';
+  const dest = p[p.length - 1], wp = p.slice(0, -1).map(s => `${s.lat},${s.lng}`).join('|');
+  return `https://www.google.com/maps/dir/?api=1&destination=${dest.lat},${dest.lng}${wp ? '&waypoints=' + encodeURIComponent(wp) : ''}&travelmode=driving`;
+}
+
+function renderCost() {
+  const c = counts(), km = planKm(), f = fuel(km), st = S.settings;
+  const restantes = S.stops.filter(s => s.status === 'pending').length, learnedMin = S.freq?.minPerStop;
+  const mins = learnedMin ? restantes * learnedMin : km / Math.max(5, +st.avgSpeed) * 60 + restantes * +st.minPerStop;
+  $('#planCard').innerHTML = `<h2>⛽ Gasto da rota</h2>${S.route ? `
+    <div class="grid3"><div class="stat"><b>${fmt(km)}</b><small>km</small></div><div class="stat"><b>${fmt(f.L, 2)}</b><small>litros</small></div><div class="stat"><b>${brl(f.R)}</b><small>gasolina</small></div></div>
+    <div class="grid3" style="margin-top:8px"><div class="stat"><b>${Math.floor(mins / 60)}h${String(Math.round(mins % 60)).padStart(2, '0')}</b><small>${learnedMin ? 'tempo (aprendido)' : 'tempo est.'}</small></div><div class="stat"><b>${S.route.regions}</b><small>regiões</small></div><div class="stat"><b>${c.pk ? brl(f.R / c.pk) : '–'}</b><small>por pacote</small></div></div>
+    <p class="hint">Palio 1.0 (1997) · ${fmt(st.kmPerL)} km/L · ${brl(st.fuelPrice)}/L · distância ${S.route.roadKm || S.route.src === 'ruas' ? 'real pelas ruas' : 'estimada (linha reta × 1,35)'}</p>`
+    : '<div class="empty">Otimize a rota para ver a previsão.</div>'}`;
+
+
+  const pd = payFor(c.pk, c.pkDone, st), need = pkToGoal(c.pk, c.pkDone, st);
+  $('#dayCard').innerHTML = `<h2>📦 Hoje</h2>
+    ${c.pk ? `<div class="grid3" style="margin-bottom:8px"><div class="stat"><b>${fmt(pd.rate * 100, 1)}%</b><small>da rota</small></div><div class="stat"><b>${brl(pd.unit)}</b><small>por pacote</small></div><div class="stat" style="outline:2px solid var(--pri)"><b>${brl(pd.value)}</b><small>a receber hoje</small></div></div>
+    <p class="hint" style="margin:0 0 8px">${pd.bonus ? `✅ Meta de ${fmt(st.goalPct, 0)}% batida — todos os pacotes saem a ${brl(st.payBonus)}.` : `🎯 Faltam <b>${need}</b> pct entregues para passar de ${fmt(st.goalPct, 0)}% e ganhar ${brl(st.payBonus)} em todos = ${brl((c.pkDone + need) * st.payBonus)}.`}
+      Líquido (menos gasolina): <b>${brl(pd.value - fuel(planKm()).R)}</b></p>` : ''}
+    <div class="grid3"><div class="stat"><b>${c.pkDone}</b><small>pct entregues</small></div><div class="stat"><b>${c.pkFail}</b><small>pct não entregues</small></div><div class="stat"><b>${c.pk - c.pkDone - c.pkFail}</b><small>faltam</small></div></div>
+    <div class="progress"><i style="width:${c.pk ? (c.pkDone / c.pk) * 100 : 0}%"></i></div>
+    ${c.later ? `<p class="hint">🔁 Voltar depois: <b>${c.later}</b> casa(s), ${c.pkLater} pacote(s) — estão no fim da rota.</p>` : ''}
+    ${c.fail ? `<p class="hint">❌ Não entregues: ${Object.entries(c.why).map(([k, v]) => `${REASONS[k]} <b>${v}</b>`).join(' · ')} pacote(s)</p>` : ''}
+    <div class="actions" style="margin-top:10px"><button class="btn" data-act="share">📤 Compartilhar resumo</button><button class="btn primary" data-act="finish">🏁 Fechar o dia</button></div>`;
+
+  renderEarnings();
+  renderTop();
+}
+
+/* ---------------- Ganhos: dia, quinzena, mês ---------------- */
+// Regra: acima da meta (% dos pacotes da rota do dia entregues) → todos os entregues do dia saem pelo valor "com meta"
+function payFor(pk, pkDone, cfg) {
+  const rate = pk ? pkDone / pk : 0, bonus = pk > 0 && rate * 100 > +cfg.goalPct + 1e-9;
+  const unit = bonus ? +cfg.payBonus : +cfg.payBase;
+  return {rate, bonus, unit, value: pkDone * unit};
+}
+function pkToGoal(pk, pkDone, cfg) { // quantos pacotes a mais para passar da meta
+  if (!pk) return 0; const min = Math.floor(pk * +cfg.goalPct / 100) + 1; return Math.max(0, Math.min(pk, min) - pkDone);
+}
+const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+function closedDays() { // junta as rotas fechadas no mesmo dia (a meta vale para o dia)
+  const m = new Map();
+  S.history.forEach(h => {
+    const k = dayKey(h.at); const d = m.get(k) || {key: k, at: h.at, pk: 0, pkDone: 0, cost: 0, km: 0, cfg: h.pay || S.settings, ats: []};
+    d.pk += h.pk; d.pkDone += h.pkDone; d.cost += h.cost || 0; d.km += h.km || 0; d.ats.push(h.at);
+    const bits = []; if (h.mins) bits.push(`⏱ ${Math.floor(h.mins / 60)}h${String(h.mins % 60).padStart(2, '0')}`); if (h.perStop) bits.push(`${fmt(h.perStop, 1)} min/parada`);
+    if (h.follow != null) bits.push(`seguiu ${Math.round(h.follow * 100)}% da ordem`); if (h.gpsN) bits.push(`📍 ${h.gpsN} casas pelo GPS`);
+    if (bits.length) d.info = bits.join(' · '); m.set(k, d);
+  });
+  return [...m.values()].map(d => ({...d, ...payFor(d.pk, d.pkDone, d.cfg)})).sort((a, b) => b.key.localeCompare(a.key));
+}
+const qKey = dk => dk.slice(0, 7) + (+dk.slice(8, 10) <= 15 ? '-1' : '-2');
+const qLabel = qk => { const [y, mo, q] = qk.split('-'); const last = new Date(+y, +mo, 0).getDate(); return q === '1' ? `1 a 15 de ${MESES[mo - 1]}` : `16 a ${last} de ${MESES[mo - 1]}`; };
+const tot = arr => arr.reduce((a, d) => ({dias: a.dias + 1, pk: a.pk + d.pk, pkDone: a.pkDone + d.pkDone, bruto: a.bruto + d.value, gas: a.gas + d.cost, km: a.km + d.km}), {dias: 0, pk: 0, pkDone: 0, bruto: 0, gas: 0, km: 0});
+const statsHtml = t => `<div class="grid2"><div class="stat"><b>${t.pkDone}</b><small>pct entregues</small></div><div class="stat"><b>${brl(t.bruto)}</b><small>bruto</small></div><div class="stat"><b>${brl(t.gas)}</b><small>gasolina</small></div><div class="stat" style="outline:2px solid var(--pri)"><b>${brl(t.bruto - t.gas)}</b><small>líquido</small></div></div>`;
+function renderEarnings() {
+  const D = closedDays(), today = dayKey(Date.now()), curQ = qKey(today), curM = today.slice(0, 7);
+  const c = counts(), live = c.pk ? {...payFor(c.pk, c.pkDone, S.settings), cost: fuel(planKm()).R} : null;
+  const q = tot(D.filter(d => qKey(d.key) === curQ)), mo = tot(D.filter(d => d.key.startsWith(curM)));
+  $('#earnCard').innerHTML = `<h2>💰 Quinzena atual — ${qLabel(curQ)}</h2>${statsHtml(q)}
+    <p class="hint">${q.dias} dia(s) fechado(s) · ${fmt(q.km)} km${live ? ` · <b>com hoje (aberto): ${brl(q.bruto + live.value)} bruto, ${brl(q.bruto + live.value - q.gas - live.cost)} líquido</b>` : ''}</p>
+    <h2 style="margin-top:14px">🗓️ Mês de ${MESES[+curM.slice(5) - 1]}</h2>${statsHtml(mo)}
+    <p class="hint">${mo.dias} dia(s) · ${mo.pk ? fmt(mo.pkDone / mo.pk * 100, 1) : '0'}% entregue · ${fmt(mo.km)} km</p>`;
+
+  const months = [...new Set(D.map(d => d.key.slice(0, 7)))];
+  $('#monthsCard').innerHTML = `<h2>📊 Todos os meses</h2>${months.length ? `<table class="tbl"><tr><th></th><th>Pct</th><th>Bruto</th><th>Gasol.</th><th>Líquido</th></tr>
+    ${months.map(mk => { const [y, m] = mk.split('-'), md = D.filter(d => d.key.startsWith(mk)), t = tot(md), q1 = tot(md.filter(d => +d.key.slice(8) <= 15)), q2 = tot(md.filter(d => +d.key.slice(8) > 15));
+      const row = (label, t, bold) => `<tr${bold ? '' : ' style="color:var(--mut);font-size:12px"'}><td>${label}</td><td>${t.pkDone}</td><td>${fmt(t.bruto, 2)}</td><td>${fmt(t.gas, 2)}</td><td>${bold ? '<b>' : ''}${fmt(t.bruto - t.gas, 2)}${bold ? '</b>' : ''}</td></tr>`;
+      return row(`<b>${MESES[m - 1].slice(0, 3)}/${y.slice(2)}</b>`, t, true) + row('&nbsp;1ª quinz.', q1) + row('&nbsp;2ª quinz.', q2); }).join('')}
+    </table><p class="hint">Valores em R$. Bruto = pacotes entregues × valor do dia.</p>` : '<div class="empty">Ao fechar o dia, os ganhos ficam salvos aqui.</div>'}`;
+
+  $('#histCard').innerHTML = `<h2>📅 Dias fechados</h2>${D.length ? `<div class="list">${D.slice(0, 62).map(d => `
+    <div class="item"><div class="tx"><div><b>${new Date(d.at).toLocaleDateString('pt-BR', {weekday: 'short', day: '2-digit', month: '2-digit'})}</b> · ${d.pkDone}/${d.pk} pct (${fmt(d.rate * 100, 1)}%) · ${brl(d.unit)}${d.bonus ? ' ✅' : ''}</div>
+      <div class="sub">Bruto ${brl(d.value)} · gasolina ${brl(d.cost)} · <b style="color:var(--tx)">líquido ${brl(d.value - d.cost)}</b></div>
+      ${d.info ? `<div class="sub">${d.info}</div>` : ''}</div>
+      <button class="btn small" data-act="hist-del" data-key="${d.key}">✕</button></div>`).join('')}</div>` : '<div class="empty">Nenhum dia fechado ainda.</div>'}`;
+}
+
+/* ---------------- Ruas e casas mais entregues ---------------- */
+function learnDay() { // tempo real por parada e quanto a ordem do app foi seguida
+  const F = S.freq ||= {h: {}, r: {}};
+  const seq = S.stops.filter(s => s.status === 'done' && s.at).sort((a, b) => a.at - b.at);
+  const out = {gpsN: S.stops.filter(s => s.gps).length};
+  if (seq.length < 5) return out;
+  const gaps = seq.slice(1).map((s, i) => (s.at - seq[i].at) / 60000);
+  const batch = gaps.filter(g => g < 0.15).length > gaps.length * 0.5; // marcou tudo de uma vez no fim: não serve para medir tempo
+  const work = gaps.filter(g => g >= 0.15 && g < 45);                   // tira pausas longas (almoço, abastecer)
+  out.mins = Math.round((seq.at(-1).at - seq[0].at) / 60000);
+  if (!batch && work.length >= 5) {
+    out.perStop = +(work.reduce((a, b) => a + b, 0) / work.length).toFixed(2);
+    F.minPerStop = F.minPerStop ? +(F.minPerStop * 0.6 + out.perStop * 0.4).toFixed(2) : out.perStop;
+  }
+  const ord = seq.map(s => s.order).filter(x => x != null);
+  if (ord.length > 2) { let ok = 0; for (let i = 1; i < ord.length; i++) if (ord[i] > ord[i - 1]) ok++; out.follow = +(ok / (ord.length - 1)).toFixed(2); }
+  F.seqs = [...(F.seqs || []), {at: Date.now(), keys: seq.map(s => s.key)}].slice(-10); // ordem real dos últimos 10 dias
+  return out;
+}
+function learnFreq(stops) {
+  const F = S.freq ||= {h: {}, r: {}}, now = Date.now(), seenR = new Set();
+  stops.filter(s => s.status === 'done').forEach(s => {
+    const n = pkCount(s), h = F.h[s.key] ||= {raw: s.raw, n: 0, pk: 0};
+    h.raw = s.raw; h.street = s.street; h.bairro = s.bairro || h.bairro || ''; h.n++; h.pk += n; h.last = now;
+    if (s.gps) { // posição medida pelo GPS na entrega: vira a posição da casa (média das entregas)
+      const k = h.src === 'gps' ? (h.gpsN || 1) : 0;
+      h.lat = +((k ? h.lat * k : 0) + s.gps.lat) / (k + 1); h.lng = +((k ? h.lng * k : 0) + s.gps.lng) / (k + 1);
+      h.lat = +h.lat.toFixed(6); h.lng = +h.lng.toFixed(6); h.gpsN = k + 1; h.src = 'gps';
+    } else if (s.lat != null && s.geo !== 'approx' && h.src !== 'gps') { h.lat = +s.lat.toFixed(6); h.lng = +s.lng.toFixed(6); h.src = s.geo; }
+    const rk = norm(spellStreet(s.street || '')); if (!rk) return;
+    const r = F.r[rk] ||= {name: s.street, n: 0, pk: 0};
+    r.name = s.street; r.bairro = s.bairro || r.bairro || ''; r.pk += n; r.last = now;
+    if (!seenR.has(rk)) { r.n++; seenR.add(rk); }
+  });
+  const keys = Object.keys(F.h); // limita o tamanho guardado
+  if (keys.length > 4000) keys.sort((a, b) => F.h[a].n - F.h[b].n || F.h[a].last - F.h[b].last).slice(0, keys.length - 4000).forEach(k => delete F.h[k]);
+}
+function renderTop() {
+  const F = S.freq || {h: {}, r: {}};
+  const R = Object.values(F.r).sort((a, b) => b.pk - a.pk).slice(0, 15), H = Object.values(F.h).sort((a, b) => b.pk - a.pk || b.n - a.n).slice(0, 15);
+  $('#topCard').innerHTML = `<h2>⭐ Ruas mais entregues</h2>${R.length ? `<table class="tbl"><tr><th>Rua</th><th>Dias</th><th>Pct</th></tr>${R.map(r => `<tr><td>${esc(r.name)}${r.bairro ? ` <small style="color:var(--mut)">${esc(r.bairro)}</small>` : ''}</td><td>${r.n}</td><td><b>${r.pk}</b></td></tr>`).join('')}</table>` : '<div class="empty">Aparece depois do primeiro dia fechado.</div>'}
+    <h2 style="margin-top:14px">🏠 Casas mais entregues</h2>${H.length ? `<table class="tbl"><tr><th>Casa</th><th>Vezes</th><th>Pct</th></tr>${H.map(h => `<tr><td>${esc(h.raw)}</td><td>${h.n}</td><td><b>${h.pk}</b></td></tr>`).join('')}</table>
+    <p class="hint">Essas casas aparecem como sugestão ao digitar e já entram no mapa na hora, sem precisar procurar de novo.</p>` : ''}`;
+  const top = Object.values(F.h).sort((a, b) => b.n - a.n).slice(0, 500);
+  $('#addrList').innerHTML = top.map(h => `<option value="${esc(h.raw)}">`).join('');
+}
+
+function renderSettings() {
+  const st = S.settings;
+  ['kmPerL', 'fuelPrice', 'avgSpeed', 'minPerStop', 'payBase', 'payBonus', 'goalPct'].forEach(id => { if (document.activeElement !== $('#' + id)) $('#' + id).value = typeof st[id] === 'number' ? String(st[id]).replace('.', ',') : st[id]; });
+  $('#regions').value = String(st.regions); $('#roundTrip').checked = !!st.roundTrip; $('#useRoads').checked = !!st.useRoads; $('#learnGps').checked = st.learnGps !== false;
+}
+
+/* ---------------- Mapa ---------------- */
+let map, layer, meMarker, pickFor = null, showHist = false;
+function initMap() {
+  if (map || !window.L) return;
+  map = L.map('map', {zoomControl: true}).setView(S.settings.start ? [S.settings.start.lat, S.settings.start.lng] : [SC.lat, SC.lng], 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(map);
+  layer = L.layerGroup().addTo(map);
+  map.on('click', e => {
+    if (!pickFor) return;
+    const ll = {lat: e.latlng.lat, lng: e.latlng.lng};
+    if (pickFor === '__start') { S.settings.start = ll; S.settings.startLabel = 'Marcado no mapa'; toast('Ponto de partida definido'); }
+    else { const s = S.stops.find(x => x.id === pickFor); if (s) {
+      s.lat = ll.lat; s.lng = ll.lng; s.geo = 'manual'; S.route = null;
+      geoCache['pin:' + norm(s.raw)] = ll; try { localStorage.setItem(LSG, JSON.stringify(geoCache)); } catch (e) {} // lembra para os próximos dias
+      toast('Local marcado ✔ — o app lembra deste endereço');
+    } }
+    pickFor = null; $('#pickbar').style.display = 'none'; save(); renderAll();
+  });
+  renderMap(true);
+}
+function renderMap(fit) {
+  if (!map) return;
+  layer.clearLayers(); const bounds = [];
+  if (S.route?.geom?.length) {
+    L.polyline(S.route.geom, {color: '#fff', weight: 8, opacity: .9}).addTo(layer);
+    L.polyline(S.route.geom, {color: '#1d4ed8', weight: 5, opacity: .95}).addTo(layer);
+  }
+  else if (S.route) {
+    const pts = []; if (S.route.start) pts.push([S.route.start.lat, S.route.start.lng]);
+    routeStops().forEach(s => pts.push([s.lat, s.lng])); L.polyline(pts, {color: '#1d4ed8', weight: 4, dashArray: '8 8', opacity: .9}).addTo(layer);
+  }
+  const st = S.settings.start;
+  if (st) { L.marker([st.lat, st.lng], {icon: L.divIcon({className: '', html: '<div class="start-pin">🏁</div>', iconSize: [26, 26], iconAnchor: [13, 13]})}).addTo(layer).bindPopup('Ponto de partida'); bounds.push([st.lat, st.lng]); }
+  S.stops.filter(s => s.lat != null).forEach(s => {
+    const n = pkCount(s), col = s.region != null ? RCOL[s.region % 8] : '#334155';
+    const html = `<div style="position:relative"><div class="pin ${s.status === 'done' ? 'done' : ''}" style="background:${col}"><i>${s.status === 'done' ? '✓' : s.status === 'fail' ? '✕' : s.later ? '🔁' : (s.order ?? '•')}</i></div>${n > 1 ? `<span class="pin-b">${n}</span>` : ''}</div>`;
+    const m = L.marker([s.lat, s.lng], {icon: L.divIcon({className: '', html, iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -28]})}).addTo(layer);
+    m.bindPopup(`<b>${s.order ? s.order + '. ' : ''}${s.region != null ? 'Região ' + LET[s.region] : ''}</b>${whyTag(s)}<br>${esc(s.raw)}<br><b>${n} pacote${n > 1 ? 's' : ''}</b><br>
+      ${s.status === 'pending' ? `<button class="btn small primary" data-act="done" data-id="${s.id}">✅ Entregue</button> <button class="btn small bad" data-act="fail" data-id="${s.id}">❌</button>` : `<button class="btn small" data-act="undo" data-id="${s.id}">Desfazer</button>`}
+      <a class="btn small" href="${wazeUrl(s)}" target="_blank" rel="noopener">Waze</a> <button class="btn small" data-act="pick" data-id="${s.id}">Mover</button>`);
+    bounds.push([s.lat, s.lng]);
+  });
+  const G = S.route ? groupRoute() : [];
+  $('#legend').innerHTML = G.map(R => `<span class="chip" style="background:${RCOL[R.idx % 8]};color:#fff">${LET[R.idx]}: ${R.stops.length} casas · ${R.stops.reduce((a, s) => a + pkCount(s), 0)} pct</span>`).join('') || '<span class="hint">Otimize a rota para ver as regiões coloridas.</span>';
+  if (showHist) { // casas já entregues: tamanho = pacotes, cor = quantos dias
+    const H = Object.values(S.freq?.h || {}).filter(h => h.lat != null);
+    H.forEach(h => {
+      const col = h.n >= 10 ? '#ef4444' : h.n >= 4 ? '#f59e0b' : '#22c55e';
+      L.circleMarker([h.lat, h.lng], {radius: Math.min(14, 4 + Math.sqrt(h.pk) * 2), color: '#fff', weight: 1, fillColor: col, fillOpacity: .75}).addTo(layer)
+        .bindPopup(`<b>${esc(h.raw)}</b><br>${h.pk} pct em ${h.n} dia(s)${h.src === 'gps' ? '<br>📍 posição medida pelo GPS' : ''}`);
+      if (!bounds.length || fit) bounds.push([h.lat, h.lng]);
+    });
+    $('#legend').innerHTML = `<span class="chip" style="background:#22c55e;color:#04210f">1–3 dias</span><span class="chip" style="background:#f59e0b;color:#2a1800">4–9 dias</span><span class="chip" style="background:#ef4444;color:#fff">10+ dias</span><span class="hint">${H.length} casas no histórico · tamanho = pacotes</span>`;
+  }
+  if (fit && bounds.length) map.fitBounds(bounds, {padding: [30, 30], maxZoom: 16});
+}
+function startPick(id, label) {
+  pickFor = id; showTab('map'); $('#pickbar').style.display = 'flex'; $('#pickTxt').textContent = `Toque no mapa: ${label}`;
+}
+
+/* ---------------- Fechar o dia / compartilhar ---------------- */
+function summaryText() {
+  const c = counts(), rk = realKm(), f = fuel(rk.km), G = S.route ? groupRoute() : [];
+  return `📦 Resumo de entregas — ${new Date().toLocaleDateString('pt-BR')}
+Pacotes: ${c.pkDone} entregues de ${c.pk} (${c.pkFail} não entregues)${c.fail ? '\nMotivos: ' + Object.entries(c.why).map(([k, v]) => `${REASONS[k]}: ${v}`).join(', ') : ''}${c.later ? `\nPara voltar depois: ${c.pkLater}` : ''}
+Casas: ${c.done}/${c.stops}
+Km da rota: ${fmt(rk.km)}
+Combustível: ${fmt(f.L, 2)} L · ${brl(f.R)}
+Ganho: ${brl(payFor(c.pk, c.pkDone, S.settings).unit)}/pct = ${brl(payFor(c.pk, c.pkDone, S.settings).value)} · líquido ${brl(payFor(c.pk, c.pkDone, S.settings).value - f.R)}
+${G.map(R => `Região ${LET[R.idx]}: ${R.stops.length} casas, ${R.stops.reduce((a, s) => a + pkCount(s), 0)} pacotes`).join('\n')}`;
+}
+async function share() {
+  const t = summaryText();
+  try { if (navigator.share) await navigator.share({text: t}); else { await navigator.clipboard.writeText(t); toast('Resumo copiado'); } } catch (e) {}
+}
+function finishDay() {
+  const c = counts(); if (!c.stops) return toast('Não há entregas hoje');
+  const rk = realKm(), f = fuel(rk.km), st = S.settings, pd = payFor(c.pk, c.pkDone, st);
+  const left = c.pk - c.pkDone - c.pkFail;
+  if (!confirm(`Fechar o dia?\n\n${c.pkDone} de ${c.pk} pct entregues (${fmt(pd.rate * 100, 1)}%)${left ? `\n${left} pct ainda pendentes contam como NÃO entregues` : ''}\n${brl(pd.unit)} por pacote = ${brl(pd.value)}\nGasolina: ${brl(f.R)}\nLíquido: ${brl(pd.value - f.R)}\n\nO resumo vai para o histórico e as paradas serão apagadas.`)) return;
+  const L = learnDay();
+  S.history.push({at: Date.now(), stops: c.stops, pk: c.pk, pkDone: c.pkDone, pkFail: c.pkFail, why: c.why, km: rk.km, src: rk.src, kmPlan: planKm(), liters: f.L, cost: f.R,
+    pay: {payBase: +st.payBase, payBonus: +st.payBonus, goalPct: +st.goalPct}, ...L});
+  if (S.history.length > 2000) S.history = S.history.slice(-2000);
+  learnFreq(S.stops); saveArchive();
+  S.stops = []; S.route = null;
+  saveNow(); renderAll(); toast('Dia fechado e salvo ✔');
+}
+
+/* ---------------- Dados de teste ---------------- */
+function demo() {
+  const c = S.settings.start || {lat: SC.lat, lng: SC.lng};
+  const ruas = ['Rua das Flores', 'Rua São Bento', 'Av. Brasil', 'Rua XV de Novembro', 'Rua Sete de Setembro', 'Rua Tiradentes', 'Av. Paulista', 'Rua Augusta', 'Rua da Paz', 'Rua Bela Vista', 'Rua do Comércio', 'Rua Santa Rita'];
+  const N = 85; // ≈100 pacotes: algumas casas recebem 2 ou 3
+  for (let i = 0; i < N; i++) {
+    const rua = ruas[i % ruas.length], num = 10 + ((i * 37) % 900);
+    const raw = `${rua}, ${num} (teste ${i + 1})`; const p = 'pct';
+    addAddress(raw, i % 11 === 0 ? 3 : i % 7 === 0 ? 2 : 1, p);
+    const s = S.stops[S.stops.length - 1];
+    const ang = (i * 137.5) * Math.PI / 180, r = 0.004 + 0.035 * Math.sqrt((i + 1) / N);
+    s.lat = c.lat + r * Math.sin(ang); s.lng = c.lng + r * Math.cos(ang) * 1.1; s.geo = 'manual'; s.street = rua;
+  }
+  addAddress('Rua das Flores, 10 (teste 1)', 1, 'ml'); // mesma casa, outra plataforma
+  S.route = null; saveNow(); renderAll(); showTab('stops'); toast(`${counts().pk} pacotes de teste criados — toque em Otimizar`);
+}
+
+/* ---------------- Navegação e eventos ---------------- */
+function showTab(t) {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.id === 't-' + t));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  window.scrollTo(0, 0);
+  if (t === 'map') { initMap(); setTimeout(() => { map?.invalidateSize(); renderMap(!pickFor); }, 60); }
+  if (t === 'cost') renderCost();
+}
+function renderAll() { renderHeader(); renderStart(); renderPlatChips(); renderStops(); renderRoute(); renderCost(); renderSettings(); renderMap(false); }
+
+function setStatus(id, status, reason) {
+  const s = S.stops.find(x => x.id === id); if (!s) return;
+  s.status = status; s.at = Date.now();
+  if (status === 'fail') s.reason = reason || 'other'; else delete s.reason;
+  if (status !== 'pending') delete s.later;
+  save(); map?.closePopup(); closeSheet(); renderAll();
+  if (status === 'done') { const n = pkCount(s); toast(n > 1 ? `✅ ${n} pacotes entregues` : '✅ Entregue'); navigator.vibrate?.(40); if (S.settings.learnGps !== false) captureGps(s); }
+  if (status === 'fail') toast(`❌ ${REASONS[s.reason]}`);
+}
+function captureGps(s) { // a posição do celular na hora da entrega ensina onde a casa fica de verdade
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(p => {
+    const g = {lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy};
+    if (!(g.acc <= 35) || !inSC(g)) return;                 // GPS impreciso: ignora
+    if (s.lat != null && mts(g, s) > 800) return;          // longe demais: marcou depois, em outro lugar
+    s.gps = {lat: +g.lat.toFixed(6), lng: +g.lng.toFixed(6), acc: Math.round(g.acc)}; save();
+  }, () => {}, {enableHighAccuracy: true, timeout: 15000, maximumAge: 20000});
+}
+
+/* ---------------- Menu "Não entregue" ---------------- */
+function closeSheet() { $('#sheetBg').classList.remove('show'); }
+function openFail(id) {
+  const s = S.stops.find(x => x.id === id); if (!s) return;
+  map?.closePopup(); const n = pkCount(s);
+  $('#sheet').innerHTML = `<h3>Não entregue</h3><div class="hint" style="margin:0 0 6px">${esc(s.raw)} · ${n} pacote${n > 1 ? 's' : ''}</div>
+    <button class="opt" data-act="later" data-id="${id}"><span>🔁</span><div>Voltar depois<small>Continua pendente e vai para o fim da rota</small></div></button>
+    <button class="opt" data-act="wrongaddr" data-id="${id}"><span>📍</span><div>Endereço errado<small>Corrija o endereço ou marque como não entregue</small></div></button>
+    <button class="opt" data-act="failwhy" data-why="absent" data-id="${id}"><span>🚪</span><div>Ninguém em casa<small>Não entregue</small></div></button>
+    <button class="opt" data-act="failwhy" data-why="refused" data-id="${id}"><span>🙅</span><div>Recusado<small>Não entregue</small></div></button>
+    <button class="opt" data-act="failwhy" data-why="other" data-id="${id}"><span>❌</span><div>Outro motivo<small>Não entregue</small></div></button>
+    <button class="btn block" style="margin-top:12px" data-act="sheet-close">Cancelar</button>`;
+  $('#sheetBg').classList.add('show');
+}
+function later(id) {
+  const s = S.stops.find(x => x.id === id); if (!s) return;
+  s.status = 'pending'; delete s.reason; s.later = (s.later || 0) + 1;
+  save(); closeSheet(); renderAll(); toast('🔁 Vai para o fim da rota');
+}
+async function wrongAddr(id) {
+  const s = S.stops.find(x => x.id === id); if (!s) return;
+  closeSheet();
+  const nv = prompt('Endereço errado.\n\nDigite o endereço CORRETO para voltar lá depois,\nou deixe vazio para marcar como NÃO ENTREGUE:', s.raw);
+  if (nv === null) return; // cancelou
+  if (!nv.trim() || nv.trim() === s.raw) return setStatus(id, 'fail', 'address');
+  s.raw = nv.trim(); s.key = norm(s.raw); s.number = extractNumber(s.raw); s.street = parseStreet(s.raw);
+  s.status = 'pending'; delete s.reason; s.later = (s.later || 0) + 1;
+  const old = {lat: s.lat, lng: s.lng};
+  s.lat = s.lng = null; s.geo = 'pending'; save(); renderAll();
+  toast('Procurando o endereço corrigido…');
+  if (await geocodeStop(s)) toast('📍 Endereço corrigido — vai para o fim da rota', 3000);
+  else { s.lat = old.lat; s.lng = old.lng; s.geo = 'fail'; toast('Não achei o novo endereço — marque no mapa (⋯ → 2)', 3500); }
+  save(); renderAll();
+}
+
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-act],[data-tab]'); if (!t) return;
+  if (t.dataset.tab) return showTab(t.dataset.tab);
+  const id = t.dataset.id, s = id && S.stops.find(x => x.id === id);
+  switch (t.dataset.act) {
+    case 'qty-': curQty = Math.max(1, curQty - 1); renderPlatChips(); break;
+    case 'qty+': curQty = Math.min(50, curQty + 1); renderPlatChips(); break;
+    case 'add': {
+      const v = $('#addr').value.trim(); if (!v) return toast('Digite um endereço');
+      const p = parseLine(v), q = p.qty === 1 ? curQty : p.qty;
+      const ex = S.stops.find(x => x.key === norm(p.address));
+      if (ex && !confirm(`Esse endereço já está na lista:\n${ex.raw} — ${pkCount(ex)} pct\n\nAcrescentar mais ${q} pct nessa casa?`)) {
+        $('#addr').value = ''; curQty = 1; renderPlatChips(); toast('Nada foi acrescentado'); break;
+      }
+      const r = addAddress(p.address, q, curPlat);
+      $('#addr').value = ''; curQty = 1; save(); renderAll(); $('#addr').focus();
+      toast(r === 'merged' ? `➕ Agora são ${pkCount(ex)} pct nessa casa` : 'Parada adicionada'); break;
+    }
+    case 'bulk': {
+      const P = $('#bulk').value.split(/\n/).map(parseLine).filter(p => p && p.address);
+      const seen = new Set(S.stops.map(s => s.key)); let dup = 0;
+      P.forEach(p => { const k = norm(p.address); if (seen.has(k)) dup++; else seen.add(k); });
+      const addDup = !dup || confirm(`${dup} endereço(s) da lista já estão nas paradas (ou repetidos na própria lista).\n\nOK = acrescentar os pacotes nessas casas\nCancelar = ignorar os repetidos`);
+      let nn = 0, mm = 0, ign = 0;
+      P.forEach(p => {
+        if (!addDup && S.stops.some(s => s.key === norm(p.address))) { ign++; return; }
+        const r = addAddress(p.address, p.qty, curPlat); r === 'merged' ? mm++ : r && nn++;
+      });
+      $('#bulk').value = ''; save(); renderAll();
+      toast(`${nn} novas paradas${mm ? `, ${mm} somadas em casas já listadas` : ''}${ign ? `, ${ign} repetidos ignorados` : ''}`, 3500); break;
+    }
+    case 'hist-del': {
+      const k = t.dataset.key, n = S.history.filter(h => dayKey(h.at) === k).length;
+      if (confirm(`Apagar o dia ${k.split('-').reverse().join('/')} do histórico? (${n} rota(s)) Isso não tem como desfazer.`)) {
+        S.history = S.history.filter(h => dayKey(h.at) !== k); saveArchive(); saveNow(); renderCost(); toast('Dia apagado');
+      }
+      break;
+    }
+    case 'geocode': geocodeAll(); break;
+    case 'optimize': optimize(); break;
+    case 'pk-': if (s) { const k = Object.keys(s.pk).find(k => s.pk[k] > 0); if (pkCount(s) > 1) { s.pk[k]--; if (!s.pk[k]) delete s.pk[k]; } save(); renderAll(); } break;
+    case 'pk+': if (s) { const k = Object.keys(s.pk)[0] || curPlat; s.pk[k] = (s.pk[k] || 0) + 1; save(); renderAll(); } break;
+    case 'menu': if (s) {
+      const op = prompt(`${s.raw}\n\n1 = Editar endereço\n2 = Marcar no mapa\n3 = Excluir parada`, '');
+      if (op === '1') { const nv = prompt('Endereço:', s.raw); if (nv && nv.trim()) { s.raw = nv.trim(); s.key = norm(s.raw); s.number = extractNumber(s.raw); s.street = parseStreet(s.raw); s.lat = s.lng = null; s.geo = 'pending'; S.route = null; save(); renderAll(); geocodeAll(); } }
+      else if (op === '2') startPick(s.id, s.raw);
+      else if (op === '3') { S.stops = S.stops.filter(x => x !== s); if (S.route) S.route.ids = S.route.ids.filter(x => x !== s.id); save(); renderAll(); }
+    } break;
+    case 'pick': if (s) { map?.closePopup(); startPick(s.id, s.raw); } break;
+    case 'pick-cancel': pickFor = null; $('#pickbar').style.display = 'none'; break;
+    case 'done': setStatus(id, 'done'); break;
+    case 'fail': openFail(id); break;
+    case 'later': later(id); break;
+    case 'wrongaddr': wrongAddr(id); break;
+    case 'failwhy': setStatus(id, 'fail', t.dataset.why); break;
+    case 'sheet-close': if (e.target === t || t.tagName === 'BUTTON') closeSheet(); break;
+    case 'undo': setStatus(id, 'pending'); break;
+    case 'start-gps':
+      try { toast('Pegando sua localização…'); const p = await getPos(); S.settings.start = p; S.settings.startLabel = 'Minha localização (' + new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}) + ')'; save(); renderAll(); toast('Partida definida ✔'); }
+      catch (err) { toast('Não consegui o GPS — permita a localização'); } break;
+    case 'start-addr': {
+      const a = prompt('Endereço de partida (ex.: o centro de distribuição):', S.settings.startLabel || ''); if (!a) break;
+      toast('Procurando…'); const tmp = {raw: a, pk: {}}; if (await geocodeStop(tmp)) { S.settings.start = {lat: tmp.lat, lng: tmp.lng}; S.settings.startLabel = a; save(); renderAll(); toast('Partida definida ✔'); } else toast('Endereço não encontrado — use "No mapa"');
+      break;
+    }
+    case 'start-map': startPick('__start', 'ponto de partida'); break;
+    case 'map-fit': renderMap(true); break;
+    case 'map-hist': showHist = !showHist; t.classList.toggle('primary', showHist); renderMap(true); if (showHist && !Object.keys(S.freq?.h || {}).length) toast('O histórico aparece depois do primeiro dia fechado'); break;
+    case 'map-me': try { const p = await getPos(); map.setView([p.lat, p.lng], 16); L.circleMarker([p.lat, p.lng], {radius: 8, color: '#fff', fillColor: '#3b82f6', fillOpacity: 1}).addTo(layer); } catch (err) { toast('GPS indisponível'); } break;
+    case 'share': share(); break;
+    case 'finish': finishDay(); break;
+    case 'demo': demo(); break;
+    case 'clear-stops': if (confirm('Apagar todas as paradas de hoje?')) { S.stops = []; S.route = null; saveNow(); renderAll(); } break;
+    case 'clear-all': if (confirm('Apagar TUDO, inclusive histórico e ajustes?')) { [LS, LSG, LSA, 'rotafacil.ruas', 'rotafacil.geom'].forEach(k => localStorage.removeItem(k)); location.reload(); } break;
+  }
+});
+$('#addr').addEventListener('keydown', e => { if (e.key === 'Enter') document.querySelector('[data-act=add]').click(); });
+['kmPerL', 'fuelPrice', 'avgSpeed', 'minPerStop', 'payBase', 'payBonus', 'goalPct'].forEach(id => $('#' + id).addEventListener('input', e => { S.settings[id] = num(e.target.value) || 0; save(); renderCost(); }));
+$('#regions').addEventListener('change', e => { S.settings.regions = e.target.value; save(); toast('Otimize de novo para aplicar'); });
+$('#roundTrip').addEventListener('change', e => { S.settings.roundTrip = e.target.checked; save(); });
+$('#useRoads').addEventListener('change', e => { S.settings.useRoads = e.target.checked; save(); });
+$('#learnGps').addEventListener('change', e => { S.settings.learnGps = e.target.checked; save(); });
+
+renderAll();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
