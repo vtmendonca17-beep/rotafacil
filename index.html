@@ -8,14 +8,32 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>RotaFácil – Otimizador de Entregas</title>
 <link rel="manifest" href="manifest.webmanifest">
+<script>
+(function () { // tema antes de desenhar a tela: sem piscar
+  var t = 'auto'; try { t = (JSON.parse(localStorage.getItem('rotafacil.v1')) || {}).settings.theme || 'auto'; } catch (e) {}
+  var r = t === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : t;
+  document.documentElement.dataset.theme = r;
+})();
+</script>
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
+/* Tema escuro (padrão) e claro: todas as cores saem destes tokens */
 :root{
   --bg:#0b1220; --card:#131c2e; --card2:#1a2540; --line:#263252; --tx:#e5e9f2; --mut:#93a0bb;
   --pri:#22c55e; --pri2:#16a34a; --blue:#3b82f6; --warn:#f59e0b; --bad:#ef4444;
-  --r:14px; --nav:64px; --hdr:56px;
+  --navbg:#0e1626; --next1:#14301f; --next2:#131c2e; --pktx:#fde68a; --badtx:#fca5a5;
+  --whybg:#7f1d1d; --whytx:#fecaca; --laterbg:#78350f; --latertx:#fde68a; --dash:#26325288;
+  --toastbg:#f8fafc; --toasttx:#0b1220; --tiles:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7);
+  --r:14px; --nav:64px; --hdr:56px; color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#eef1f6; --card:#ffffff; --card2:#f1f4f9; --line:#d3dae6; --tx:#121826; --mut:#586174;
+  --pri:#16a34a; --pri2:#15803d; --blue:#2563eb; --warn:#d97706; --bad:#dc2626;
+  --navbg:#ffffff; --next1:#e3f6ea; --next2:#ffffff; --pktx:#92400e; --badtx:#b91c1c;
+  --whybg:#fee2e2; --whytx:#991b1b; --laterbg:#fef3c7; --latertx:#92400e; --dash:#d3dae6;
+  --toastbg:#121826; --toasttx:#ffffff; --tiles:none; color-scheme:light;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
@@ -35,7 +53,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--card2);color:var(--tx);border-radius:12px;padding:12px 14px;font-weight:600;min-height:46px}
 .btn.primary{background:var(--pri);border-color:var(--pri);color:#04210f}
 .btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}
-.btn.bad{background:transparent;border-color:var(--bad);color:#fca5a5}
+.btn.bad{background:transparent;border-color:var(--bad);color:var(--badtx)}
 .btn.small{min-height:36px;padding:6px 10px;font-size:13px;border-radius:10px}
 .btn.block{width:100%}
 .btn:disabled{opacity:.5}
@@ -68,7 +86,7 @@ details summary{cursor:pointer;color:var(--mut);margin-top:12px}
 .geo-ok{color:var(--pri)}.geo-approx{color:var(--warn)}.geo-fail{color:var(--bad)}.geo-pending{color:var(--mut)}
 .sticky{position:sticky;top:calc(var(--hdr) + env(safe-area-inset-top));z-index:10;background:var(--bg);padding:6px 0 10px}
 .actions{display:flex;gap:8px}.actions>*{flex:1}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:1100;display:flex;background:#0e1626;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:1100;display:flex;background:var(--navbg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;height:var(--nav);background:none;border:0;color:var(--mut);font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 nav button span{font-size:21px;line-height:1}
 nav button.on{color:var(--pri)}
@@ -80,25 +98,25 @@ nav button.on{color:var(--pri)}
 .me-dot{width:18px;height:18px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 0 0 6px #3b82f655}
 .start-pin{width:26px;height:26px;border-radius:7px;background:#111;border:2px solid #fff;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px}
 .legend{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
-.next{border:2px solid var(--pri);background:linear-gradient(180deg,#14301f,#131c2e)}
+.next{border:2px solid var(--pri);background:linear-gradient(180deg,var(--next1),var(--next2))}
 .next .addr{font-size:18px;font-weight:700;margin:6px 0}
-.next .pk{font-size:14px;color:#fde68a}
+.next .pk{font-size:14px;color:var(--pktx)}
 .reg-sec{border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px;overflow:hidden;background:var(--card)}
 .reg-sec>summary{list-style:none;padding:12px;display:flex;gap:10px;align-items:center;cursor:pointer;color:var(--tx);margin:0}
 .reg-sec>summary::-webkit-details-marker{display:none}
 .street{padding:6px 12px 10px;border-top:1px solid var(--line)}
 .street h4{margin:6px 0;font-size:14px;display:flex;justify-content:space-between;gap:8px}
 .street h4 small{color:var(--mut);font-weight:500;white-space:nowrap}
-.house{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px dashed #26325288}
+.house{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px dashed var(--dash)}
 .house:first-of-type{border-top:0}
 .house .tx{flex:1;min-width:0}
 .house.done{opacity:.5}
-.house.fail .tx{color:#fca5a5}
+.house.fail .tx{color:var(--badtx)}
 .tbl{width:100%;border-collapse:collapse;font-size:13px}
 .tbl td,.tbl th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}
 .tbl th{color:var(--mut);font-weight:600;font-size:12px}
 .tbl td:last-child,.tbl th:last-child{text-align:right}
-#toast{position:fixed;left:50%;bottom:calc(var(--nav) + 18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#f8fafc;color:#0b1220;padding:10px 16px;border-radius:12px;font-weight:600;z-index:1300;opacity:0;pointer-events:none;transition:.2s;max-width:90vw;text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(var(--nav) + 18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--toastbg);color:var(--toasttx);padding:10px 16px;border-radius:12px;font-weight:600;z-index:1300;box-shadow:0 4px 16px #0004;opacity:0;pointer-events:none;transition:.2s;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
 #sheetBg{position:fixed;inset:0;background:#000a;z-index:1200;display:none;align-items:flex-end}
 #sheetBg.show{display:flex}
@@ -107,8 +125,8 @@ nav button.on{color:var(--pri)}
 #sheet .opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:14px;margin-top:8px;font:inherit;font-weight:600}
 #sheet .opt span{font-size:22px}
 #sheet .opt small{display:block;font-weight:400;color:var(--mut);font-size:12px}
-.why{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;font-weight:700;background:#7f1d1d;color:#fecaca;margin-left:4px}
-.why.later{background:#78350f;color:#fde68a}
+.why{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;font-weight:700;background:var(--whybg);color:var(--whytx);margin-left:4px}
+.why.later{background:var(--laterbg);color:var(--latertx)}
 .progress{height:8px;background:var(--card2);border-radius:99px;overflow:hidden;margin-top:8px}
 .progress i{display:block;height:100%;background:var(--pri);width:0;transition:width .3s}
 .empty{text-align:center;color:var(--mut);padding:24px 8px}
@@ -116,6 +134,13 @@ nav button.on{color:var(--pri)}
 .mapwrap{position:relative}
 .leaflet-popup-content{margin:10px 12px;font-size:13px}
 .leaflet-popup-content .btn{min-height:34px;padding:6px 10px;font-size:12px;margin-top:6px}
+.leaflet-tile-pane{filter:var(--tiles)}
+.leaflet-container{background:var(--card2)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--tx)}
+.leaflet-control-zoom a{background:var(--card)!important;color:var(--tx)!important;border-color:var(--line)!important}
+.leaflet-control-attribution{background:color-mix(in srgb,var(--card) 80%,transparent)!important;color:var(--mut)!important}
+.leaflet-control-attribution a{color:var(--blue)!important}
+.theme-btn{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--tx);font-size:18px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:3px;font-weight:700}
 </style>
 </head>
@@ -124,6 +149,7 @@ nav button.on{color:var(--pri)}
   <img src="icon.svg" alt="">
   <h1>RotaFácil</h1>
   <div class="kpi" id="hdrKpi"></div>
+  <button class="theme-btn" data-act="theme-toggle" id="themeBtn" aria-label="Trocar entre claro e escuro">🌙</button>
 </header>
 
 <main>
@@ -207,6 +233,11 @@ nav button.on{color:var(--pri)}
       <div><label>Meta (%)</label><input id="goalPct" type="text" inputmode="decimal"></div>
     </div>
     <p class="hint">Entregando <b>acima</b> da meta dos pacotes da rota do dia, todos os pacotes entregues daquele dia saem pelo valor "com meta". Pagamento por quinzena: dias 1 a 15 e 16 ao fim do mês.</p>
+  </div>
+  <div class="card">
+    <h2>🌓 Aparência</h2>
+    <div class="chips" id="themeChips" style="margin-bottom:0"></div>
+    <p class="hint">Automático segue o celular (claro de dia, escuro à noite, se o celular estiver assim). O botão no topo troca na hora.</p>
   </div>
   <div class="card">
     <h2>🗺️ Rota</h2>
@@ -309,7 +340,7 @@ const pkTags = s => { const n = pkCount(s); return `<span class="tag" style="bac
    ========================================================= */
 const LS = 'rotafacil.v1', LSG = 'rotafacil.geo';
 const DEF = {vehicle: 'palio', kmPerL: 10, fuelPrice: 6.29, city: 'São Carlos, SP', start: null, startLabel: '', regions: 'auto',
-  roundTrip: false, useRoads: true, roadFactor: 1.35, avgSpeed: 25, minPerStop: 2, learnGps: true, payBase: 1.8, payBonus: 2, goalPct: 96};
+  roundTrip: false, useRoads: true, roadFactor: 1.35, avgSpeed: 25, minPerStop: 2, learnGps: true, theme: 'auto', payBase: 1.8, payBonus: 2, goalPct: 96};
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(LS));
@@ -999,7 +1030,7 @@ function renderStops() {
   $('#stopsSummary').innerHTML = S.stops.length ? `
     <div class="grid3"><div class="stat"><b>${c.stops}</b><small>casas</small></div><div class="stat"><b>${c.pk}</b><small>pacotes</small></div><div class="stat"><b>${multi}</b><small>casas c/ 2+</small></div></div>
     ${np ? `<p class="hint">⏳ ${np} endereço(s) ainda não localizados — toque em <b>Localizar</b>.</p>` : ''}
-    ${nf ? `<p class="hint" style="color:#fca5a5">⚠️ ${nf} não encontrado(s): corrija o texto ou marque no mapa.</p>` : ''}
+    ${nf ? `<p class="hint" style="color:var(--badtx)">⚠️ ${nf} não encontrado(s): corrija o texto ou marque no mapa.</p>` : ''}
     ${S.route ? `<p class="hint">✅ Rota otimizada. Adicionou algo novo? Otimize de novo.</p>` : ''}` : `<div class="empty">Nenhuma parada ainda.<br>Digite os endereços acima ou cole a lista do app da plataforma.</div>`;
 
   const geoIcon = {ok: '📍', est: '📍', gps: '🎯', approx: '≈', fail: '⚠️', pending: '⏳', manual: '📌'};
@@ -1213,8 +1244,18 @@ function renderTop() {
   $('#addrList').innerHTML = top.map(h => `<option value="${esc(h.raw)}">`).join('');
 }
 
+const THEMES = {auto: '📱 Automático', light: '☀️ Claro', dark: '🌙 Escuro'};
+const mqLight = matchMedia('(prefers-color-scheme: light)');
+function applyTheme() {
+  const t = S.settings.theme || 'auto', r = t === 'auto' ? (mqLight.matches ? 'light' : 'dark') : t;
+  document.documentElement.dataset.theme = r;
+  document.querySelector('meta[name=theme-color]').content = r === 'light' ? '#ffffff' : '#0b1220';
+  const b = $('#themeBtn'); if (b) { b.textContent = r === 'light' ? '🌙' : '☀️'; b.title = r === 'light' ? 'Mudar para escuro' : 'Mudar para claro'; }
+  const c = $('#themeChips'); if (c) c.innerHTML = Object.entries(THEMES).map(([k, v]) => `<button class="chip ${t === k ? 'on' : ''}" data-act="theme-set" data-theme="${k}">${v}</button>`).join('');
+}
+mqLight.addEventListener?.('change', () => { if ((S.settings.theme || 'auto') === 'auto') applyTheme(); });
 function renderSettings() {
-  const st = S.settings;
+  const st = S.settings; applyTheme();
   ['kmPerL', 'fuelPrice', 'avgSpeed', 'minPerStop', 'payBase', 'payBonus', 'goalPct'].forEach(id => { if (document.activeElement !== $('#' + id)) $('#' + id).value = typeof st[id] === 'number' ? String(st[id]).replace('.', ',') : st[id]; });
   $('#regions').value = String(st.regions); $('#roundTrip').checked = !!st.roundTrip; $('#useRoads').checked = !!st.useRoads; $('#learnGps').checked = st.learnGps !== false;
 }
@@ -1461,6 +1502,8 @@ document.addEventListener('click', async e => {
     case 'share': share(); break;
     case 'finish': finishDay(); break;
     case 'demo': demo(); break;
+    case 'theme-toggle': S.settings.theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; save(); applyTheme(); break;
+    case 'theme-set': S.settings.theme = t.dataset.theme; save(); applyTheme(); break;
     case 'clear-stops': if (confirm('Apagar todas as paradas de hoje?')) { S.stops = []; S.route = null; saveNow(); renderAll(); } break;
     case 'clear-all': if (confirm('Apagar TUDO, inclusive histórico e ajustes?')) { [LS, LSG, LSA, 'rotafacil.ruas', 'rotafacil.geom'].forEach(k => localStorage.removeItem(k)); location.reload(); } break;
   }
