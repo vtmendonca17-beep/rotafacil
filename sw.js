@@ -1,5 +1,5 @@
 // Service worker: guarda o app no celular para abrir mesmo com sinal fraco.
-const CACHE = 'rotafacil-v7';
+const CACHE = 'rotafacil-v8';
 const SHELL = [
   './',
   './index.html',

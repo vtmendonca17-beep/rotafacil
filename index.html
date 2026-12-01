@@ -116,9 +116,9 @@ nav button.on{color:var(--pri)}
 .tbl td,.tbl th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}
 .tbl th{color:var(--mut);font-weight:600;font-size:12px}
 .tbl td:last-child,.tbl th:last-child{text-align:right}
-#toast{position:fixed;left:50%;bottom:calc(var(--nav) + 18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--toastbg);color:var(--toasttx);padding:10px 16px;border-radius:12px;font-weight:600;z-index:1300;box-shadow:0 4px 16px #0004;opacity:0;pointer-events:none;transition:.2s;max-width:90vw;text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(var(--nav) + 18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--toastbg);color:var(--toasttx);padding:10px 16px;border-radius:12px;font-weight:600;z-index:1400;box-shadow:0 4px 16px #0004;opacity:0;pointer-events:none;transition:.2s;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
-#sheetBg{position:fixed;inset:0;background:#000a;z-index:1200;display:none;align-items:flex-end}
+#sheetBg{position:fixed;inset:0;background:#000a;z-index:1350;display:none;align-items:flex-end}
 #sheetBg.show{display:flex}
 #sheet{width:100%;background:var(--card);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
 #sheet h3{margin:0 0 4px;font-size:16px}
@@ -151,7 +151,7 @@ nav button.on{color:var(--pri)}
 .sug-it small{display:block;color:var(--mut);font-size:12px}
 .check{font-size:12px;margin:6px 0 0;min-height:16px}
 .check.ok{color:var(--pri)}.check.warn{color:var(--warn)}
-#prox{position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:calc(var(--hdr) + env(safe-area-inset-top) + 8px);z-index:1150;background:var(--card);border:3px solid var(--warn);border-radius:16px;padding:12px 14px;box-shadow:0 12px 32px #0007}
+#prox{position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:calc(var(--hdr) + env(safe-area-inset-top) + 8px);z-index:1300;background:var(--card);border:3px solid var(--warn);border-radius:16px;padding:12px 14px;box-shadow:0 12px 32px #0007}
 #prox.at-house{border-color:var(--pri)}
 #prox .pt{font-size:13px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 #prox .pa{font-size:19px;font-weight:800;margin:4px 0 2px}
@@ -164,6 +164,22 @@ nav button.on{color:var(--pri)}
 .dot.on{background:var(--pri);box-shadow:0 0 0 4px color-mix(in srgb,var(--pri) 30%,transparent);animation:pulse 1.6s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--pri) 0%,transparent)}}
 @media (prefers-reduced-motion:reduce){.dot.on{animation:none}}
+#navView{position:fixed;inset:0;z-index:1250;background:var(--bg)}
+body.navon #prox{top:calc(env(safe-area-inset-top) + 112px)}
+body.navon #toast{bottom:auto;top:42%}
+#navMap{position:absolute;inset:0}
+#navTop{position:absolute;z-index:500;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px #0006}
+#navTop .ar{font-size:44px;line-height:1;width:56px;height:56px;display:flex;align-items:center;justify-content:center;background:var(--blue);color:#fff;border-radius:12px;flex:0 0 auto}
+#navTop .ds{font-size:26px;font-weight:800;line-height:1.1}
+#navTop .ins{font-size:16px;font-weight:600;line-height:1.25}
+#navTop .then{font-size:12px;color:var(--mut);margin-top:2px}
+#navBot{position:absolute;z-index:500;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:0 -6px 24px #0005}
+#navBot .dest{font-size:16px;font-weight:700}
+#navBot .meta{font-size:12px;color:var(--mut)}
+#navBot.arrived{border:3px solid var(--pri)}
+.navside{position:absolute;z-index:500;right:max(10px,env(safe-area-inset-right));display:flex;flex-direction:column;gap:8px}
+.navside button{width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:20px;box-shadow:0 4px 12px #0005}
+.nav-me{width:34px;height:34px;transition:transform .4s}
 .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:3px;font-weight:700}
 </style>
 </head>
@@ -310,6 +326,15 @@ nav button.on{color:var(--pri)}
 </nav>
 <div id="toast"></div>
 <div id="prox" hidden></div>
+<div id="navView" hidden>
+  <div id="navMap"></div>
+  <div id="navTop"></div>
+  <div class="navside" id="navSide" style="top:calc(110px + env(safe-area-inset-top))">
+    <button data-act="nav-mute" id="navMute" aria-label="Voz ligada ou desligada">🔊</button>
+    <button data-act="nav-center" id="navCenter" aria-label="Centralizar no carro">🎯</button>
+  </div>
+  <div id="navBot"></div>
+</div>
 <div id="sheetBg" data-act="sheet-close"><div id="sheet"></div></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -1189,7 +1214,10 @@ function renderRoute() {
       <div class="grid2" style="margin-top:12px">
         <button class="btn primary" data-act="done" data-id="${nx.id}">✅ Entregue</button>
         <button class="btn bad" data-act="fail" data-id="${nx.id}">❌ Não entregue</button>
-        <a class="btn blue" href="${wazeUrl(nx)}" target="_blank" rel="noopener">🧭 Waze</a>
+      </div>
+      <button class="btn blue block" style="margin-top:8px;font-size:17px;min-height:54px" data-act="nav-start" data-id="${nx.id}">🧭 Navegar pelo RotaFácil</button>
+      <div class="grid2" style="margin-top:8px">
+        <a class="btn" href="${wazeUrl(nx)}" target="_blank" rel="noopener">Waze</a>
         <a class="btn" href="${gmapsUrl(nx)}" target="_blank" rel="noopener">🗺️ Google Maps</a>
       </div>
       <a class="btn small block" style="margin-top:8px" href="${gmapsMulti()}" target="_blank" rel="noopener">Abrir as próximas 10 paradas no Google Maps</a>
@@ -1407,10 +1435,10 @@ function proxPos(p) {
   if (map) { if (!PX.me) PX.me = L.marker([here.lat, here.lng], {icon: L.divIcon({className: '', html: '<div class="me-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9]}), zIndexOffset: 1000}).addTo(map); else PX.me.setLatLng([here.lat, here.lng]); }
   if ($('#t-route').classList.contains('active')) renderProx();
   if (!(acc <= 45)) return; // GPS ruim: não avisa errado
-  const pend = proxPending(); if (!pend.length) return;
+  const pend = proxPending().filter(x => !(NV.on && NV.stop && x.id === NV.stop.id)); if (!pend.length) return; // a parada da navegação já tem aviso próprio
   const R = +S.settings.proxDist || 40;
   // 1) casa com pacote aqui perto
-  const near = pend.map(s => ({s, d: mts(here, s)})).filter(x => x.d <= R && !(PX.house[x.s.id] && now - PX.house[x.s.id] < 20 * 60000)).sort((a, b) => a.d - b.d);
+  const near = pend.map(s => ({s, d: mts(here, s)})).filter(x => !(NV.on && NV.stop && x.s.id === NV.stop.id) && x.d <= R && !(PX.house[x.s.id] && now - PX.house[x.s.id] < 20 * 60000)).sort((a, b) => a.d - b.d);
   if (near.length) { // todas as casas com pacote neste ponto (ex.: esquina com duas entregas)
     near.forEach(x => PX.house[x.s.id] = now); PX.lastHouseAt = now;
     proxAlert('house', near[0].s, near[0].d, near.map(x => x.s)); return;
@@ -1465,7 +1493,7 @@ function proxAlert(kind, s, dist, list) {
     box.innerHTML = `<div class="pt">🛣️ Rua com entrega</div><div class="pa">${esc(s.street || streetText(s.raw))}</div>
       <div class="pk">${tot} pacote${tot > 1 ? 's' : ''} em ${list.length} casa${list.length > 1 ? 's' : ''}${nums.length ? ` · nº ${nums.join(', ')}` : ''}</div>
       <div class="grid2"><button class="btn" data-act="prox-map" data-id="${s.id}">🗺️ Ver no mapa</button><button class="btn" data-act="prox-close">Fechar</button></div>`;
-    say(`Atenção. ${s.street || ''} tem ${tot} ${tot > 1 ? 'pacotes' : 'pacote'}${nums.length ? ', números ' + nums.join(', ') : ''}.`);
+    say(`Atenção. ${s.street || ''} tem ${tot} ${tot > 1 ? 'pacotes' : 'pacote'}${nums.length ? (nums.length > 1 ? ', números ' : ', número ') + nums.join(', ') : ''}.`);
   }
   box.hidden = false; clearTimeout(PX.hideT); PX.hideT = setTimeout(() => { box.hidden = true; }, 30000);
 }
@@ -1592,6 +1620,7 @@ function setStatus(id, status, reason) {
   save(); map?.closePopup(); closeSheet(); renderAll();
   if (status === 'done') { const n = pkCount(s); toast(n > 1 ? `✅ ${n} pacotes entregues` : '✅ Entregue'); navigator.vibrate?.(40); if (S.settings.learnGps !== false) captureGps(s); }
   if (status === 'fail') toast(`❌ ${REASONS[s.reason]}`);
+  if (NV.on && NV.stop && NV.stop.id === id && status !== 'pending') navNext(); else if (NV.on) { navDraw(); navPanel(); }
 }
 function captureGps(s) { // a posição do celular na hora da entrega ensina onde a casa fica de verdade
   if (!navigator.geolocation) return;
@@ -1601,6 +1630,161 @@ function captureGps(s) { // a posição do celular na hora da entrega ensina ond
     if (s.lat != null && mts(g, s) > 800) return;          // longe demais: marcou depois, em outro lugar
     s.gps = {lat: +g.lat.toFixed(6), lng: +g.lng.toFixed(6), acc: Math.round(g.acc)}; save();
   }, () => {}, {enableHighAccuracy: true, timeout: 15000, maximumAge: 20000});
+}
+
+/* =========================================================
+   NAVEGAÇÃO DENTRO DO APP (curva a curva, voz em português)
+   ========================================================= */
+const NV = {on: false, map: null, layer: null, me: null, stop: null, route: null, cum: [], total: 0, pos: 0, spoken: {}, off: 0, lastReroute: 0,
+  routing: false, follow: true, here: null, prev: null, heading: 0, mute: false, arrived: false, watch: null, log: []};
+const DIRS = {right: 'à direita', left: 'à esquerda', 'slight right': 'levemente à direita', 'slight left': 'levemente à esquerda',
+  'sharp right': 'acentuadamente à direita', 'sharp left': 'acentuadamente à esquerda', straight: 'em frente', uturn: 'o retorno'};
+const ARROWS = {right: '↱', left: '↰', 'slight right': '↗', 'slight left': '↖', 'sharp right': '⤵', 'sharp left': '⤶', straight: '↑', uturn: '↶'};
+function stepText(st) {
+  const na = st.name ? ` na ${st.name}` : '', pela = st.name ? ` pela ${st.name}` : '', d = DIRS[st.mod] || '';
+  switch (st.type) {
+    case 'depart': return `Siga${pela || ' em frente'}`;
+    case 'arrive': return 'Chegada na parada';
+    case 'roundabout': case 'rotary': return `Na rotatória, pegue a ${st.exit || 1}ª saída${na}`;
+    case 'exit roundabout': case 'exit rotary': return `Saia da rotatória${na}`;
+    case 'end of road': return `No fim da rua, vire ${d}${na}`;
+    case 'fork': return `Na bifurcação, mantenha-se ${String(st.mod).includes('left') ? 'à esquerda' : 'à direita'}${na}`;
+    case 'merge': return `Entre${na || ' na via'}`;
+    case 'on ramp': return `Pegue o acesso ${d}${na}`.replace('acesso em frente', 'acesso');
+    case 'off ramp': return `Pegue a saída ${d}${na}`.replace('saída em frente', 'saída');
+    case 'new name': case 'continue':
+      return st.mod === 'uturn' ? `Faça o retorno${na}` : (st.mod && !['straight'].includes(st.mod) ? `Continue ${d}${na}` : `Continue${pela || ' em frente'}`);
+    default: return st.mod === 'uturn' ? `Faça o retorno${na}` : st.mod === 'straight' || !st.mod ? `Siga em frente${na}` : `Vire ${d}${na}`;
+  }
+}
+const stepArrow = st => st.type === 'arrive' ? '🏁' : (st.type === 'roundabout' || st.type === 'rotary') ? '⟳' : (ARROWS[st.mod] || '↑');
+const fmtD = m => m >= 1000 ? `${fmt(m / 1000, 1)} km` : `${Math.max(10, Math.round(m / 10) * 10)} m`;
+const sayD = m => m >= 1000 ? `${fmt(m / 1000, 1).replace(',0', '')} quilômetros` : `${Math.max(50, Math.round(m / 50) * 50)} metros`;
+function navSay(txt) { NV.log.push(txt); if (!NV.mute) say(txt); }
+async function navRoute(from, to) {
+  const j = await fetchJSON(`https://router.project-osrm.org/route/v1/driving/${from.lng.toFixed(6)},${from.lat.toFixed(6)};${to.lng.toFixed(6)},${to.lat.toFixed(6)}?overview=full&geometries=geojson&steps=true`, 15000, 2);
+  if (j.code !== 'Ok' || !j.routes?.length) throw new Error(j.code || 'sem rota');
+  const r = j.routes[0];
+  const steps = r.legs[0].steps.map(x => ({type: x.maneuver.type, mod: x.maneuver.modifier, name: x.name || '', exit: x.maneuver.exit, dist: x.distance, loc: {lat: x.maneuver.location[1], lng: x.maneuver.location[0]}}));
+  return {geom: r.geometry.coordinates.map(c => ({lat: c[1], lng: c[0]})), steps, dist: r.distance};
+}
+function navEnsureMap() {
+  if (NV.map || !window.L) return;
+  NV.map = L.map('navMap', {zoomControl: false, attributionControl: true}).setView([SC.lat, SC.lng], 17);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(NV.map);
+  NV.layer = L.layerGroup().addTo(NV.map);
+  NV.map.on('dragstart', () => { NV.follow = false; });
+}
+function navDraw() {
+  if (!NV.map) return; NV.layer.clearLayers();
+  for (const s of proxPending()) if (s !== NV.stop) L.circleMarker([s.lat, s.lng], {radius: 6, color: '#fff', weight: 2, fillColor: RCOL[(s.region ?? 0) % 8], fillOpacity: .9}).addTo(NV.layer);
+  if (NV.route) { L.polyline(NV.route.geom, {color: '#fff', weight: 10, opacity: .9}).addTo(NV.layer); L.polyline(NV.route.geom, {color: '#2563eb', weight: 7}).addTo(NV.layer); }
+  else if (NV.here && NV.stop) L.polyline([[NV.here.lat, NV.here.lng], [NV.stop.lat, NV.stop.lng]], {color: '#2563eb', weight: 5, dashArray: '10 10'}).addTo(NV.layer);
+  if (NV.stop) { const n = pkCount(NV.stop);
+    L.marker([NV.stop.lat, NV.stop.lng], {zIndexOffset: 900, icon: L.divIcon({className: '', html: `<div style="position:relative"><div class="pin" style="background:${RCOL[(NV.stop.region ?? 0) % 8]};width:38px;height:38px"><i style="font-size:13px">${NV.stop.order ?? '📦'}</i></div>${n > 1 ? `<span class="pin-b">${n}</span>` : ''}</div>`, iconSize: [38, 38], iconAnchor: [19, 38]})}).addTo(NV.layer); }
+}
+function navMeIcon() { return L.divIcon({className: '', iconSize: [34, 34], iconAnchor: [17, 17], html: `<div class="nav-me" style="transform:rotate(${NV.heading}deg)"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M12 2 L20 21 L12 16.5 L4 21 Z" fill="#2563eb" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div>`}); }
+function bearing(a, b) { const t = Math.PI / 180, y = Math.sin((b.lng - a.lng) * t) * Math.cos(b.lat * t), x = Math.cos(a.lat * t) * Math.sin(b.lat * t) - Math.sin(a.lat * t) * Math.cos(b.lat * t) * Math.cos((b.lng - a.lng) * t); return (Math.atan2(y, x) / t + 360) % 360; }
+const CARD = ['norte', 'nordeste', 'leste', 'sudeste', 'sul', 'sudoeste', 'oeste', 'noroeste'];
+function navPanel() {
+  const st = NV.stop; if (!st) return;
+  const dStop = NV.here ? mts(NV.here, st) : null;
+  let top;
+  if (NV.route) {
+    let k = NV.route.steps.findIndex((x, i) => i > 0 && NV.cum[i] > NV.pos + 3); if (k < 0) k = NV.route.steps.length - 1;
+    const step = NV.route.steps[k], dist = Math.max(0, NV.cum[k] - NV.pos), after = NV.route.steps[k + 1];
+    top = `<div class="ar">${stepArrow(step)}</div><div style="min-width:0"><div class="ds">${fmtD(dist)}</div><div class="ins">${esc(stepText(step))}</div>${after && after.type !== 'arrive' ? `<div class="then">Depois: ${esc(stepText(after))}</div>` : ''}</div>`;
+  } else if (NV.here) {
+    const b = bearing(NV.here, st), rel = ((b - NV.heading) + 360) % 360;
+    top = `<div class="ar" style="transform:rotate(${rel}deg)">↑</div><div><div class="ds">${fmtD(dStop)}</div><div class="ins">Siga na direção ${CARD[Math.round(b / 45) % 8]}</div><div class="then">${NV.routing ? 'Calculando o caminho pelas ruas…' : '📶 Sem sinal: seta aponta para a casa'}</div></div>`;
+  } else top = `<div class="ar">📡</div><div><div class="ins">Procurando o GPS…</div><div class="then">Deixe a localização ligada</div></div>`;
+  $('#navTop').innerHTML = top;
+  const rem = NV.route ? Math.max(0, NV.total - NV.pos) : dStop, n = pkCount(st), left = proxPending().length;
+  const eta = rem != null ? Math.max(1, Math.round(rem / 1000 / Math.max(10, +S.settings.avgSpeed || 25) * 60)) : null;
+  const bot = $('#navBot'); bot.className = NV.arrived ? 'arrived' : '';
+  bot.innerHTML = `<div class="row" style="align-items:flex-start"><div style="min-width:0">
+      <div class="meta">${NV.arrived ? '🏁 VOCÊ CHEGOU' : `Parada ${st.order ?? '–'}${st.region != null ? ` · região ${LET[st.region]}` : ''} · faltam ${left}`}</div>
+      <div class="dest">${esc(st.raw)}</div>
+      <div class="meta" style="color:var(--pktx);font-weight:700">${n > 1 ? `⚠️ ${n} PACOTES` : '1 pacote'}${rem != null && !NV.arrived ? ` <span style="color:var(--mut);font-weight:400">· ${fmtD(rem)} · ${eta} min</span>` : ''}</div></div>
+      <button class="btn small" style="flex:0 0 auto" data-act="nav-stop">✖ Sair</button></div>
+    <div class="grid2" style="margin-top:8px"><button class="btn primary" data-act="nav-done" data-id="${st.id}">✅ Entregue</button><button class="btn bad" data-act="fail" data-id="${st.id}">❌ Não entregue</button></div>
+    <a class="btn small block" style="margin-top:6px" href="${wazeUrl(st)}" target="_blank" rel="noopener">Abrir esta parada no Waze</a>`;
+  $('#navMute').textContent = NV.mute ? '🔇' : '🔊';
+}
+async function navGo() { // calcula o caminho pelas ruas até a parada atual
+  if (!NV.here || !NV.stop || NV.routing) return;
+  NV.routing = true; navPanel();
+  try {
+    const r = await navRoute(NV.here, NV.stop);
+    NV.route = r; NV.total = r.dist; NV.cum = [0]; for (let i = 1; i < r.steps.length; i++) NV.cum[i] = NV.cum[i - 1] + r.steps[i - 1].dist;
+    NV.pos = 0; NV.off = 0; NV.spoken = {};
+  } catch (e) { NV.route = null; }
+  NV.routing = false; navDraw(); navPanel();
+}
+function navPos(p) {
+  if (!NV.on) return;
+  const here = {lat: p.coords.latitude, lng: p.coords.longitude}, acc = p.coords.accuracy;
+  const h = p.coords.heading, spd = p.coords.speed;
+  if (h != null && !isNaN(h) && spd > 1) NV.heading = h; else if (NV.prev && mts(NV.prev, here) > 6) NV.heading = bearing(NV.prev, here);
+  if (!NV.prev || mts(NV.prev, here) > 6) NV.prev = here;
+  const first = !NV.here; NV.here = here;
+  if (NV.map) {
+    if (!NV.me) NV.me = L.marker([here.lat, here.lng], {icon: navMeIcon(), zIndexOffset: 1000}).addTo(NV.map);
+    else { NV.me.setLatLng([here.lat, here.lng]); const el = NV.me.getElement()?.querySelector('.nav-me'); if (el) el.style.transform = `rotate(${NV.heading}deg)`; }
+    if (NV.follow) NV.map.setView([here.lat, here.lng], Math.max(NV.map.getZoom(), 16), {animate: true});
+  }
+  if (first || (!NV.route && !NV.routing && Date.now() - NV.lastReroute > 15000)) { NV.lastReroute = Date.now(); navGo().then(() => { if (first && NV.route) navSay(`Indo para ${NV.stop.raw.replace(/,/g, '')}. ${stepText(NV.route.steps[0])}.`); }); }
+  const st = NV.stop;
+  // chegada
+  if (st && mts(here, st) <= 30 && acc <= 50 && !NV.arrived) {
+    NV.arrived = true; const n = pkCount(st);
+    navigator.vibrate?.([300, 100, 300]); beep();
+    navSay(`Você chegou. ${st.raw.replace(/,/g, '')}. ${n > 1 ? n + ' pacotes' : 'um pacote'}.`);
+  }
+  if (NV.route) {
+    const pr = projectOn(NV.route.geom, here);
+    if (pr.d > 40 && acc <= 35) NV.off++; else NV.off = 0;
+    if (NV.off >= 3 && Date.now() - NV.lastReroute > 10000 && !NV.arrived) { // saiu do caminho
+      NV.lastReroute = Date.now(); NV.off = 0; navSay('Recalculando.'); navGo().then(() => { if (NV.route) navSay(stepText(NV.route.steps[0]) + '.'); });
+    } else if (pr.d <= 40) NV.pos = Math.max(NV.pos - 30, pr.pos); // não volta para trás por tremida do GPS
+    if (!NV.arrived) {
+      const k = NV.route.steps.findIndex((x, i) => i > 0 && NV.cum[i] > NV.pos + 3);
+      if (k > 0) {
+        const step = NV.route.steps[k], dist = NV.cum[k] - NV.pos;
+        if (step.type !== 'arrive') {
+          if (dist <= 400 && dist > 130 && !NV.spoken[k + 'a']) { NV.spoken[k + 'a'] = 1; navSay(`Em ${sayD(dist)}, ${stepText(step).replace(/^./, c => c.toLowerCase())}.`); }
+          else if (dist <= 60 && !NV.spoken[k + 'b']) { NV.spoken[k + 'a'] = NV.spoken[k + 'b'] = 1; navSay(stepText(step) + '.'); }
+        } else if (dist <= 150 && dist > 40 && !NV.spoken[k + 'a']) { NV.spoken[k + 'a'] = 1; navSay(`Chegando. A parada fica em ${sayD(dist)}.`); }
+      }
+    }
+  }
+  navPanel();
+}
+async function navStart(id) {
+  const st = (id && S.stops.find(x => x.id === id && x.status === 'pending')) || nextStop();
+  if (!st) return toast('Nenhuma parada pendente');
+  if (!navigator.geolocation) return toast('Este celular não tem GPS disponível');
+  $('#navView').hidden = false; document.body.classList.add('navon'); navEnsureMap(); setTimeout(() => NV.map?.invalidateSize(), 50);
+  if (!PX.on) await proxStart(); // avisos de pacote por perto continuam valendo
+  Object.assign(NV, {on: true, stop: st, route: null, arrived: false, spoken: {}, follow: true, off: 0});
+  if (NV.watch == null) NV.watch = navigator.geolocation.watchPosition(navPos, err => { if (err.code === 1) { toast('Permita a localização para navegar'); navStop(); } }, {enableHighAccuracy: true, maximumAge: 1000, timeout: 20000});
+  if (NV.here) { navGo().then(() => NV.route && navSay(`Indo para ${st.raw.replace(/,/g, '')}. ${stepText(NV.route.steps[0])}.`)); }
+  navDraw(); navPanel();
+}
+function navStop() {
+  if (NV.watch != null) navigator.geolocation.clearWatch(NV.watch);
+  Object.assign(NV, {on: false, watch: null, route: null, here: null, me: null});
+  NV.layer?.clearLayers(); if (NV.map) NV.map.eachLayer(l => { if (l instanceof L.Marker) NV.map.removeLayer(l); });
+  $('#navView').hidden = true; document.body.classList.remove('navon'); try { speechSynthesis.cancel(); } catch (e) {}
+  renderAll();
+}
+function navNext() { // depois de entregar (ou adiar/falhar) a parada atual, segue para a próxima
+  if (!NV.on) return;
+  const nx = nextStop();
+  if (!nx) { navSay('Todas as entregas concluídas. Bom trabalho!'); toast('🎉 Todas as paradas concluídas'); return navStop(); }
+  Object.assign(NV, {stop: nx, route: null, arrived: false, spoken: {}, follow: true, off: 0});
+  navDraw(); navPanel();
+  navGo().then(() => { const n = pkCount(nx); navSay(`Próxima parada: ${nx.raw.replace(/,/g, '')}, ${n > 1 ? n + ' pacotes' : 'um pacote'}${NV.route ? `, ${sayD(NV.total)}. ${stepText(NV.route.steps[0])}` : ''}.`); });
 }
 
 /* ---------------- Menu "Não entregue" ---------------- */
@@ -1621,6 +1805,7 @@ function later(id) {
   const s = S.stops.find(x => x.id === id); if (!s) return;
   s.status = 'pending'; delete s.reason; s.later = (s.later || 0) + 1;
   save(); closeSheet(); renderAll(); toast('🔁 Vai para o fim da rota');
+  if (NV.on && NV.stop && NV.stop.id === id) navNext();
 }
 function openEdit(id, mode = 'edit') {
   const s = S.stops.find(x => x.id === id); if (!s) return;
@@ -1663,7 +1848,7 @@ async function saveEdit(id, mode) {
   const old = {lat: s.lat, lng: s.lng};
   s.raw = nv; s.key = key; s.number = extractNumber(nv); s.street = parseStreet(nv); s.pk = {pct: q};
   s.lat = s.lng = null; s.geo = 'pending'; delete s.gps;
-  if (mode === 'wrong') { s.status = 'pending'; delete s.reason; s.later = (s.later || 0) + 1; }
+  if (mode === 'wrong') { s.status = 'pending'; delete s.reason; s.later = (s.later || 0) + 1; if (NV.on && NV.stop && NV.stop.id === id) setTimeout(navNext, 0); }
   save(); renderAll(); toast('Procurando o endereço…');
   const ok = await geocodeStop(s);
   if (!ok && old.lat != null) { s.lat = old.lat; s.lng = old.lng; if (!s.netErr) s.geo = 'fail'; }
@@ -1747,6 +1932,11 @@ document.addEventListener('click', async e => {
     case 'theme-toggle': S.settings.theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; save(); applyTheme(); break;
     case 'theme-set': S.settings.theme = t.dataset.theme; save(); applyTheme(); break;
     case 'prox-on': proxStart(); break;
+    case 'nav-start': navStart(id); break;
+    case 'nav-stop': navStop(); break;
+    case 'nav-done': setStatus(id, 'done'); break;
+    case 'nav-mute': NV.mute = !NV.mute; if (NV.mute) try { speechSynthesis.cancel(); } catch (e) {} navPanel(); break;
+    case 'nav-center': NV.follow = true; if (NV.here) NV.map?.setView([NV.here.lat, NV.here.lng], 17); break;
     case 'prox-off': proxStop(); toast('Aviso de pacote por perto desligado'); break;
     case 'prox-close': $('#prox').hidden = true; break;
     case 'prox-done': { const rows = document.querySelectorAll('#prox [data-act=prox-done]'); setStatus(id, 'done');
