@@ -27,6 +27,7 @@
   --navbg:#000; --next1:#0d0d0d; --next2:#0d0d0d; --pktx:#d29922; --badtx:#ff7b72;
   --whybg:#2b1212; --whytx:#ff9a92; --laterbg:#2a2110; --latertx:#e3b341; --dash:#242424;
   --toastbg:#f2f2f2; --toasttx:#000; --tiles:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.35);
+  --navtiles:invert(1) hue-rotate(180deg) brightness(1.2) contrast(1.15) saturate(.45);
   --r:12px; --nav:62px; --hdr:56px; color-scheme:dark;
 }
 :root[data-theme="light"]{
@@ -35,7 +36,7 @@
   --pri:#1a7f37; --pri2:#116329; --ok:#1a7f37; --oktx:#fff; --blue:#0a0a0a; --warn:#9a6700; --bad:#cf222e;
   --navbg:#fff; --next1:#fff; --next2:#fff; --pktx:#9a6700; --badtx:#cf222e;
   --whybg:#ffebe9; --whytx:#a40e26; --laterbg:#fff8c5; --latertx:#7d4e00; --dash:#e0e0e0;
-  --toastbg:#0a0a0a; --toasttx:#fff; --tiles:grayscale(.35); color-scheme:light;
+  --toastbg:#0a0a0a; --toasttx:#fff; --tiles:grayscale(.35); --navtiles:none; color-scheme:light;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
@@ -185,11 +186,33 @@ body.navon #toast{bottom:auto;top:42%}
 .navside{position:absolute;z-index:500;right:max(10px,env(safe-area-inset-right));display:flex;flex-direction:column;gap:8px}
 .navside button{width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:20px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px #0005}
 .nav-me{width:34px;height:34px;transition:transform .4s}
+.backbtn{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--tx);display:flex;align-items:center;justify-content:center;flex:0 0 auto;margin-left:-4px}
+[data-act=stop]{cursor:pointer}
+.tx[data-act=stop]:active,.addr[data-act=stop]:active{opacity:.6}
+.more{color:var(--mut);font-size:18px;flex:0 0 auto;padding:0 2px}
+.ordb{min-width:34px;height:34px;padding:0 6px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font:800 15px/1 system-ui;color:#fff;flex:0 0 auto}
+.house .ord{min-width:36px;height:36px;border-radius:50%;background:var(--card2);border:1px solid var(--line);font:800 15px/1 system-ui;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.house .hn{font-size:17px;font-weight:800}
+#searchRes .item{padding:9px 10px}
+.pin{width:34px!important;height:34px!important}
+.pin i{font-size:13px!important}
+.pinlbl{display:none;position:absolute;left:50%;top:36px;transform:translateX(-50%);white-space:nowrap;background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:0 5px;font:700 11px/16px system-ui}
+.z16 .pinlbl{display:block}
+#navView{overflow:hidden}
+#navRot{position:absolute;left:50%;top:62%;width:var(--nd,160vmax);height:var(--nd,160vmax);transform:translate(-50%,-50%) rotate(var(--rot,0deg));transition:transform .6s linear;will-change:transform}
+#navMap .leaflet-tile-pane{filter:var(--navtiles)}
+.npin{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font:800 13px/1 system-ui;border:2px solid #fff;box-shadow:0 2px 8px #000a}
+.npin.big{width:46px;height:46px;font-size:18px;border-width:3px}
+.nlbl{position:absolute;left:50%;top:50px;transform:translateX(-50%);white-space:nowrap;background:#fff;color:#000;border-radius:6px;padding:1px 6px;font:800 13px/18px system-ui;box-shadow:0 2px 6px #0008}
+.upright{transition:transform .6s linear}
+.navattr{position:absolute;z-index:400;left:6px;bottom:calc(env(safe-area-inset-bottom) + 2px);font-size:9px;color:var(--mut);pointer-events:none}
+#prox .pa,#prox .pt{cursor:pointer}
 .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:3px;font-weight:700}
 </style>
 </head>
 <body>
 <header>
+  <button class="backbtn" id="backBtn" data-act="back" hidden aria-label="Voltar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <img src="icon.svg" alt="">
   <h1>RotaFácil</h1>
   <div class="kpi" id="hdrKpi"></div>
@@ -226,6 +249,10 @@ body.navon #toast{bottom:auto;top:42%}
   <div class="sticky actions">
     <button class="btn" data-act="geocode">Localizar</button>
     <button class="btn primary" data-act="optimize">Otimizar rota</button>
+  </div>
+  <div class="card" id="searchCard" hidden>
+    <div class="row"><input id="searchQ" placeholder="Nº ou endereço (ex.: 1500 ou episcopal)" autocomplete="off" enterkeyhint="search"><button class="btn small" style="flex:0 0 auto" data-act="search-close">Fechar</button></div>
+    <div class="list" id="searchRes" style="margin-top:8px"></div>
   </div>
   <div id="geoProg" class="card" style="display:none"></div>
   <div class="card" id="stopsSummary"></div>
@@ -340,10 +367,12 @@ body.navon #toast{bottom:auto;top:42%}
 <div id="toast"></div>
 <div id="prox" hidden></div>
 <div id="navView" hidden>
-  <div id="navMap"></div>
+  <div id="navRot"><div id="navMap"></div></div>
+  <div class="navattr">© colaboradores do OpenStreetMap</div>
   <div id="navTop"></div>
   <div class="navside" id="navSide" style="top:calc(110px + env(safe-area-inset-top))">
     <button data-act="nav-mute" id="navMute" aria-label="Voz ligada ou desligada"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+    <button data-act="nav-rot" id="navRotBtn" aria-label="Girar o mapa com o carro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6l2.5 6h-5z" fill="currentColor"/><path d="M12 18l-2.5-6h5z"/></svg></button>
     <button data-act="nav-center" id="navCenter" aria-label="Centralizar no carro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
   </div>
   <div id="navBot"></div>
@@ -470,12 +499,21 @@ function saveArchive() { // true só se gravou de verdade
   return false;
 }
 if (!archiveOK) saveArchive(); // migra quem já tinha histórico; se não couber, o histórico continua no estado
+let recovered = false;
+try { // o estado do dia sumiu (dados corrompidos/limpos)? volta da cópia de segurança
+  const d = JSON.parse(localStorage.getItem('rotafacil.hoje'));
+  if (!S.stops?.length && d?.stops?.length && Date.now() - d.at < 20 * 3600e3) { S.stops = d.stops; S.route = d.route; S.kmPrev = d.kmPrev || 0; recovered = true; }
+} catch (e) {}
 let saveT;
 function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 300); }
+const LSD = 'rotafacil.hoje'; // cópia de segurança da rota do dia
+function snapToday() {
+  try { if (S.stops.length) localStorage.setItem(LSD, JSON.stringify({at: Date.now(), stops: S.stops, route: S.route ? {...S.route, geom: null} : null, kmPrev: S.kmPrev || 0})); else localStorage.removeItem(LSD); } catch (e) {}
+}
 function saveNow() { // true só se gravou
   clearTimeout(saveT);
   for (let i = 0; i < 2; i++) {
-    try { localStorage.setItem(LS, stateJSON()); return true; } catch (e) { freeCaches(); }
+    try { localStorage.setItem(LS, stateJSON()); snapToday(); return true; } catch (e) { freeCaches(); }
   }
   toast('Memória do celular cheia: faça um backup e apague dias antigos'); return false;
 }
@@ -1266,11 +1304,11 @@ function renderStops() {
   $('#stopList').innerHTML = sorted.map(s => {
     const n = pkCount(s);
     return `<div class="item ${s.status === 'done' ? 'done' : ''}">
-      ${s.region != null ? `<span class="reg" style="background:${RCOL[s.region % 8]}">${LET[s.region]}</span>` : `<span class="reg" style="background:#334155">–</span>`}
-      <div class="tx"><div>${s.order ? `<b>${s.order}.</b> ` : ''}${esc(s.raw)}</div>
+      <span class="ordb" style="background:${s.region != null ? RCOL[s.region % 8] : '#3a3a3a'}">${s.order ?? '–'}</span>
+      <div class="tx" data-act="stop" data-id="${s.id}"><div>${esc(s.raw)}</div>
       <div class="sub"><b>nº ${esc(s.number)}</b> · ${s.lat != null && mts(s, SC) > FAR ? `<b style="color:var(--warn)">${fmt(mts(s, SC) / 1000, 0)} km — confira</b> · ` : ''}<span class="geo-${['manual', 'est', 'gps'].includes(s.geo) ? 'ok' : s.geo}">${geoIcon[s.geo] || ''} ${s.geo === 'approx' ? 'aprox. (meio da rua)' : s.geo === 'est' ? esc(s.bairro || s.street) + ' · nº estimado' : s.geo === 'gps' ? esc(s.bairro || s.street) + ' · posição pelo GPS' : s.geo === 'fail' ? 'não encontrado' : s.geo === 'pending' ? 'a localizar' : esc(s.bairro || s.street)}</span> · ${pkTags(s)}${whyTag(s)}</div></div>
       <div class="stepper" style="gap:2px"><button data-act="pk-" data-id="${s.id}" style="width:34px;height:34px;font-size:18px">−</button><span class="badge ${n > 1 ? 'multi' : ''}">${n}</span><button data-act="pk+" data-id="${s.id}" style="width:34px;height:34px;font-size:18px">+</button></div>
-      <button class="btn small" data-act="menu" data-id="${s.id}" aria-label="Editar"></button>
+      <button class="btn small" data-act="menu" data-id="${s.id}" aria-label="Editar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>
     </div>`;
   }).join('');
 }
@@ -1308,7 +1346,7 @@ function renderRoute() {
     const n = pkCount(nx);
     $('#nextCard').innerHTML = foraHtml + `<div class="card next">
       <div class="row" style="justify-content:space-between"><span style="flex:0"><span class="reg" style="background:${RCOL[nx.region % 8]}">${LET[nx.region]}</span></span><span style="color:var(--mut);font-size:13px;text-align:right">Parada ${nx.order} de ${total}</span></div>
-      <div class="addr">${esc(nx.raw)}</div>${whyTag(nx) ? `<div style="margin:-2px 0 6px">${whyTag(nx)}</div>` : ''}
+      <div class="addr" data-act="stop" data-id="${nx.id}">${esc(nx.raw)} <span class="more">›</span></div><div class="hint" style="margin:-4px 0 6px"><b style="color:var(--tx);font-size:15px">nº ${esc(nx.number)}</b></div>${whyTag(nx) ? `<div style="margin:-2px 0 6px">${whyTag(nx)}</div>` : ''}
       <div class="pk">${n > 1 ? `<b>${n} PACOTES nesta casa</b>` : '1 pacote'}</div>
       <div class="grid2" style="margin-top:12px">
         <button class="btn ok" data-act="done" data-id="${nx.id}">Entregue</button>
@@ -1328,7 +1366,7 @@ function renderRoute() {
   $('#regionTable').innerHTML = `<h2>Regiões <small style="color:var(--mut);font-weight:500">· ${fmt(km)} km ${S.route.src === 'ruas' || S.route.roadKm ? 'pelas ruas' : 'estimados'}</small></h2>
     <table class="tbl"><tr><th>Região</th><th>Ruas</th><th>Casas</th><th>Pacotes</th><th>Feitas</th></tr>
     ${G.map(R => { const pk = R.stops.reduce((a, s) => a + pkCount(s), 0), dn = R.stops.filter(s => s.status !== 'pending').length;
-      return `<tr><td><span class="reg" style="background:${RCOL[R.idx % 8]};width:24px;height:24px">${LET[R.idx]}</span></td><td>${R.streets.size}</td><td>${R.stops.length}</td><td><b>${pk}</b></td><td>${dn}/${R.stops.length}</td></tr>`; }).join('')}
+      return `<tr data-act="map-ids" data-ids="${R.stops.map(x => x.id).join(',')}" style="cursor:pointer"><td><span class="reg" style="background:${RCOL[R.idx % 8]};width:24px;height:24px">${LET[R.idx]}</span></td><td>${R.streets.size}</td><td>${R.stops.length}</td><td><b>${pk}</b></td><td>${dn}/${R.stops.length}</td></tr>`; }).join('')}
     </table>`;
   const openReg = nx ? nx.region : -1;
   $('#regionList').innerHTML = G.map(R => {
@@ -1337,10 +1375,10 @@ function renderRoute() {
       <span class="reg" style="background:${RCOL[R.idx % 8]}">${LET[R.idx]}</span>
       <div style="flex:1"><b>Região ${LET[R.idx]}</b><div class="sub" style="color:var(--mut);font-size:12px">${R.stops.length} casas · ${pk} pacotes · ${R.streets.size} ruas</div></div><span>▾</span></summary>
       ${[...R.streets.values()].map(st => { const spk = st.houses.reduce((a, s) => a + pkCount(s), 0);
-        return `<div class="street"><h4><span>${esc(st.name)}${st.bairro ? ` <small>· ${esc(st.bairro)}</small>` : ''}</span><small>${st.houses.length} casa${st.houses.length > 1 ? 's' : ''} · ${spk} pct</small></h4>
+        return `<div class="street"><h4 data-act="map-ids" data-ids="${st.houses.map(h => h.id).join(',')}" style="cursor:pointer"><span>${esc(st.name)}${st.bairro ? ` <small>· ${esc(st.bairro)}</small>` : ''}</span><small>${st.houses.length} casa${st.houses.length > 1 ? 's' : ''} · ${spk} pct</small></h4>
         ${st.houses.map(s => { const n = pkCount(s);
-          return `<div class="house ${s.status}"><span class="badge">${s.order}</span>
-            <div class="tx"><div>nº <b>${esc(s.number)}</b> <span class="sub" style="color:var(--mut);font-size:12px">${esc(s.raw)}</span></div><div>${pkTags(s)}${whyTag(s)}</div></div>
+          return `<div class="house ${s.status}"><span class="ord">${s.order}</span>
+            <div class="tx" data-act="stop" data-id="${s.id}"><div><span class="hn">nº ${esc(s.number)}</span> <span class="sub" style="color:var(--mut);font-size:12px">${esc(s.raw)}</span></div><div>${pkTags(s)}${whyTag(s)}</div></div>
             <span class="badge ${n > 1 ? 'multi' : ''}" title="pacotes">${n}</span>
             ${s.status === 'pending' ? `<button class="btn small ok" data-act="done" data-id="${s.id}">✓</button><button class="btn small bad" data-act="fail" data-id="${s.id}">✕</button>` : `<button class="btn small" data-act="undo" data-id="${s.id}">Desfazer</button>`}
           </div>`; }).join('')}</div>`; }).join('')}
@@ -1379,7 +1417,8 @@ function renderCost() {
     <div class="progress"><i style="width:${c.pk ? (c.pkDone / c.pk) * 100 : 0}%"></i></div>
     ${c.later ? `<p class="hint">Voltar depois: <b>${c.later}</b> casa(s), ${c.pkLater} pacote(s) — estão no fim da rota.</p>` : ''}
     ${c.fail ? `<p class="hint">Não entregues: ${Object.entries(c.why).map(([k, v]) => `${REASONS[k]} <b>${v}</b>`).join(' · ')} pacote(s)</p>` : ''}
-    <div class="actions" style="margin-top:10px"><button class="btn" data-act="share">Compartilhar resumo</button><button class="btn primary" data-act="finish">Fechar o dia</button></div>`;
+    <div class="actions" style="margin-top:10px"><button class="btn" data-act="share">Compartilhar resumo</button><button class="btn primary" data-act="finish">Fechar o dia</button></div>
+    ${!c.stops && S.lastDay && Date.now() - S.lastDay.at < 16 * 3600e3 ? `<p class="hint" style="margin-top:10px">Fechou o dia por engano? <button class="btn small" data-act="reopen-day">Reabrir o dia</button></p>` : ''}`;
 
   renderEarnings();
   renderTop();
@@ -1631,22 +1670,22 @@ function proxAlert(kind, s, dist, list) {
     const tot = list.reduce((a, x) => a + pkCount(x), 0);
     box.className = 'at-house';
     box.innerHTML = `<div class="pt">${list.length} casas com pacote aqui · ${tot} pct</div>
-      ${list.map(x => `<div class="row" style="margin-top:8px"><div style="min-width:0"><div class="pa" style="font-size:16px;margin:0">${esc(x.raw)}</div><div class="pk">${pkCount(x) > 1 ? `${pkCount(x)} PACOTES` : '1 pacote'}${x.order ? ` · parada ${x.order}` : ''}</div></div>
+      ${list.map(x => `<div class="row" style="margin-top:8px"><div style="min-width:0"><div class="pa" style="font-size:16px;margin:0" data-act="prox-map" data-id="${x.id}">${esc(x.raw)} ›</div><div class="pk">${pkCount(x) > 1 ? `${pkCount(x)} PACOTES` : '1 pacote'}${x.order ? ` · parada ${x.order}` : ''}</div></div>
         <button class="btn small ok" style="flex:0 0 auto" data-act="prox-done" data-id="${x.id}">Entregue</button></div>`).join('')}
       <button class="btn block" style="margin-top:10px" data-act="prox-close">Fechar</button>`;
     say(`Atenção, ${list.length} casas com pacote aqui. ${list.map(x => x.raw.replace(/,/g, ' ')).join('. ')}.`);
   } else if (kind === 'house') {
     box.className = 'at-house';
-    box.innerHTML = `<div class="pt">Pacote aqui · ${Math.round(dist)} m${s.order ? ` · parada ${s.order}` : ''}${s.region != null ? ` · região ${LET[s.region]}` : ''}</div>
-      <div class="pa">${esc(s.raw)}</div><div class="pk">${n > 1 ? `${n} PACOTES nesta casa` : '1 pacote'}</div>
+    box.innerHTML = `<div class="pt" data-act="prox-map" data-id="${s.id}">Pacote aqui · ${Math.round(dist)} m${s.order ? ` · parada ${s.order}` : ''}${s.region != null ? ` · região ${LET[s.region]}` : ''}</div>
+      <div class="pa" data-act="prox-map" data-id="${s.id}">${esc(s.raw)} ›</div><div class="pk">nº ${esc(s.number)} · ${n > 1 ? `${n} PACOTES nesta casa` : '1 pacote'}</div>
       <div class="grid2"><button class="btn ok" data-act="prox-done" data-id="${s.id}">Entregar agora</button><button class="btn" data-act="prox-close">Fechar</button></div>`;
     say(`Pacote aqui. ${s.raw.replace(/,/g, ' ')}. ${n > 1 ? n + ' pacotes' : 'um pacote'}.`);
   } else {
     const tot = list.reduce((a, x) => a + pkCount(x), 0), nums = list.map(x => x.number).filter(x => x && x !== 's/n').slice(0, 6);
     box.className = '';
-    box.innerHTML = `<div class="pt">Rua com entrega</div><div class="pa">${esc(s.street || streetText(s.raw))}</div>
+    box.innerHTML = `<div class="pt" data-act="prox-map" data-id="${s.id}">Rua com entrega</div><div class="pa" data-act="prox-map" data-id="${s.id}" data-ids="${list.map(x => x.id).join(',')}">${esc(s.street || streetText(s.raw))} ›</div>
       <div class="pk">${tot} pacote${tot > 1 ? 's' : ''} em ${list.length} casa${list.length > 1 ? 's' : ''}${nums.length ? ` · nº ${nums.join(', ')}` : ''}</div>
-      <div class="grid2"><button class="btn" data-act="prox-map" data-id="${s.id}">Ver no mapa</button><button class="btn" data-act="prox-close">Fechar</button></div>`;
+      <div class="grid2"><button class="btn" data-act="prox-map" data-id="${s.id}" data-ids="${list.map(x => x.id).join(',')}">Ver no mapa</button><button class="btn" data-act="prox-close">Fechar</button></div>`;
     say(`Atenção. ${s.street || ''} tem ${tot} ${tot > 1 ? 'pacotes' : 'pacote'}${nums.length ? (nums.length > 1 ? ', números ' : ', número ') + nums.join(', ') : ''}.`);
   }
   box.hidden = false; clearTimeout(PX.hideT); PX.hideT = setTimeout(() => { box.hidden = true; }, 30000);
@@ -1657,6 +1696,7 @@ function initMap() {
   map = L.map('map', {zoomControl: true}).setView(S.settings.start ? [S.settings.start.lat, S.settings.start.lng] : [SC.lat, SC.lng], 13);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores do OpenStreetMap</a>'}).addTo(map);
   layer = L.layerGroup().addTo(map);
+  const zl = () => map.getContainer().classList.toggle('z16', map.getZoom() >= 16); map.on('zoomend', zl); zl(); // nº da casa aparece ao aproximar
   map.on('click', e => {
     if (!pickFor) return;
     const ll = {lat: e.latlng.lat, lng: e.latlng.lng};
@@ -1672,9 +1712,10 @@ function initMap() {
   });
   renderMap(true);
 }
+const MK = {};
 function renderMap(fit) {
   if (!map) return;
-  layer.clearLayers(); const bounds = [];
+  layer.clearLayers(); const bounds = []; for (const k in MK) delete MK[k];
   if (S.route?.geom?.length) {
     L.polyline(S.route.geom, {color: '#fff', weight: 8, opacity: .9}).addTo(layer);
     L.polyline(S.route.geom, {color: '#1d4ed8', weight: 5, opacity: .95}).addTo(layer);
@@ -1687,10 +1728,10 @@ function renderMap(fit) {
   if (st) { L.marker([st.lat, st.lng], {icon: L.divIcon({className: '', html: '<div class="start-pin">P</div>', iconSize: [26, 26], iconAnchor: [13, 13]})}).addTo(layer).bindPopup('Ponto de partida'); bounds.push([st.lat, st.lng]); }
   S.stops.filter(s => s.lat != null).forEach(s => {
     const n = pkCount(s), col = s.region != null ? RCOL[s.region % 8] : '#334155';
-    const html = `<div style="position:relative"><div class="pin ${s.status === 'done' ? 'done' : ''}" style="background:${col}"><i>${s.status === 'done' ? '✓' : s.status === 'fail' ? '✕' : s.later ? '↺' : (s.order ?? '•')}</i></div>${n > 1 ? `<span class="pin-b">${n}</span>` : ''}</div>`;
-    const m = L.marker([s.lat, s.lng], {icon: L.divIcon({className: '', html, iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -28]})}).addTo(layer);
-    m.bindPopup(`<b>${s.order ? s.order + '. ' : ''}${s.region != null ? 'Região ' + LET[s.region] : ''}</b>${whyTag(s)}<br>${esc(s.raw)}<br><b>${n} pacote${n > 1 ? 's' : ''}</b><br>
-      ${s.status === 'pending' ? `<button class="btn small ok" data-act="done" data-id="${s.id}">Entregue</button> <button class="btn small bad" data-act="fail" data-id="${s.id}"></button>` : `<button class="btn small" data-act="undo" data-id="${s.id}">Desfazer</button>`}
+    const html = `<div style="position:relative"><div class="pin ${s.status === 'done' ? 'done' : ''}" style="background:${col}"><i>${s.status === 'done' ? '✓' : s.status === 'fail' ? '✕' : s.later ? '↺' : (s.order ?? '•')}</i></div>${n > 1 ? `<span class="pin-b">${n}</span>` : ''}${s.number && s.number !== 's/n' ? `<div class="pinlbl">nº ${esc(s.number)}</div>` : ''}</div>`;
+    const m = L.marker([s.lat, s.lng], {icon: L.divIcon({className: '', html, iconSize: [34, 34], iconAnchor: [17, 34], popupAnchor: [0, -32]})}).addTo(layer); MK[s.id] = m;
+    m.bindPopup(`<b>${s.order ? 'Parada ' + s.order : ''}${s.region != null ? ' · região ' + LET[s.region] : ''}</b>${whyTag(s)}<br><span data-act="stop" data-id="${s.id}" style="text-decoration:underline">${esc(s.raw)}</span><br><b>nº ${esc(s.number)} · ${n} pacote${n > 1 ? 's' : ''}</b><br>
+      ${s.status === 'pending' ? `<button class="btn small ok" data-act="done" data-id="${s.id}">Entregue</button> <button class="btn small bad" data-act="fail" data-id="${s.id}">Não entregue</button> <button class="btn small primary" data-act="nav-start" data-id="${s.id}">Navegar</button>` : `<button class="btn small" data-act="undo" data-id="${s.id}">Desfazer</button>`}
       <a class="btn small" href="${wazeUrl(s)}" target="_blank" rel="noopener">Waze</a> <button class="btn small" data-act="pick" data-id="${s.id}">Mover</button>`);
     bounds.push([s.lat, s.lng]);
   });
@@ -1710,7 +1751,7 @@ function renderMap(fit) {
 }
 let pickMode = null;
 function startPick(id, label, mode) {
-  pickFor = id; pickMode = mode || null; showTab('map'); $('#pickbar').style.display = 'flex'; $('#pickTxt').textContent = `Toque no mapa: ${label}`;
+  pickFor = id; pickMode = mode || null; showTab('map'); pushUI('pick'); $('#pickbar').style.display = 'flex'; $('#pickTxt').textContent = `Toque no mapa: ${label}`;
 }
 
 /* ---------------- Fechar o dia / compartilhar ---------------- */
@@ -1729,6 +1770,15 @@ async function share() {
   if (!t) return toast('Nada para compartilhar ainda');
   try { if (navigator.share) await navigator.share({text: t}); else { await navigator.clipboard.writeText(t); toast('Resumo copiado'); } }
   catch (e) { if (e?.name !== 'AbortError') toast('Não consegui compartilhar. Tente de novo.'); }
+}
+function reopenDay() { // fechou por engano: volta as paradas e tira o dia do histórico
+  const L = S.lastDay; if (!L) return;
+  if (S.stops.length) return toast('Já há paradas hoje: feche ou apague antes de reabrir');
+  if (!confirm('Reabrir o dia que você fechou? As paradas voltam e o dia sai do histórico.')) return;
+  S.history = S.history.filter(h => h.id !== L.hid);
+  if (!saveArchive()) return alert('Memória do celular cheia: não consegui reabrir.');
+  S.stops = L.stops; S.route = L.route; S.kmPrev = L.kmPrev || 0; S.lastDay = null;
+  saveNow(); renderAll(); showTab('route'); toast('Dia reaberto');
 }
 function finishDay() {
   if (!S.stops.length) return toast('Não há entregas hoje');
@@ -1766,6 +1816,8 @@ function finishDay() {
     return;
   }
   S.lastSummary = summary;
+  S.history.at(-1).id ||= uid();
+  S.lastDay = {at: Date.now(), hid: S.history.at(-1).id, stops: S.stops, route: S.route ? {...S.route, geom: null} : null, kmPrev: S.kmPrev || 0};
   S.stops = []; S.route = null; S.kmPrev = 0;
   saveNow(); renderAll(); toast('Dia fechado e salvo ');
 }
@@ -1787,8 +1839,76 @@ function demo() {
   saveNow(); renderAll(); showTab('stops'); toast(`${counts().pk} pacotes de teste criados — toque em Otimizar`);
 }
 
+/* ---------------- Localizar: busca nº ou endereço nas paradas (ou no mapa da cidade) ---------------- */
+function openSearch() {
+  const c = $('#searchCard'); c.hidden = false; pushUI('search');
+  const q = $('#searchQ'); q.value = ''; renderSearch(''); setTimeout(() => q.focus(), 50);
+  if (S.stops.some(s => s.lat == null && s.status === 'pending')) geocodeAll(); // localiza o que ainda falta
+}
+function findStops(q) {
+  q = String(q || '').trim(); if (!q) return [];
+  const onlyNum = /^\d{1,5}[a-z]?$/i.test(q), toks = norm(spellStreet(q)).split(' ').filter(Boolean).map(w => ABREV[w] || w);
+  return S.stops.map(s => {
+    let sc = 0;
+    if (onlyNum) { const n = String(s.number).toLowerCase(), v = q.toLowerCase(); sc = n === v ? 3 : n.startsWith(v) ? 2 : String(s.order) === v ? 1 : 0; }
+    else {
+      const words = norm(spellStreet(`${s.raw} ${s.street || ''} ${s.bairro || ''}`)).split(' ').map(w => ABREV[w] || w);
+      if (toks.every(t => /^\d/.test(t) ? String(s.number).toLowerCase().startsWith(t) : words.some(w => w.startsWith(t)))) sc = 1;
+    }
+    return {s, sc};
+  }).filter(x => x.sc).sort((a, b) => b.sc - a.sc || (a.s.order ?? 1e9) - (b.s.order ?? 1e9)).slice(0, 30).map(x => x.s);
+}
+function stopRow(s) {
+  const n = pkCount(s), col = s.region != null ? RCOL[s.region % 8] : '#3a3a3a';
+  return `<div class="item ${s.status === 'done' ? 'done' : ''}"><span class="ordb" style="background:${col}">${s.order ?? '–'}</span>
+    <div class="tx" data-act="stop" data-id="${s.id}"><div><b>${esc(s.raw)}</b></div><div class="sub"><b>nº ${esc(s.number)}</b> · ${n} pct${s.status === 'done' ? ' · entregue' : s.status === 'fail' ? ' · não entregue' : ''}${s.region != null ? ` · região ${LET[s.region]}` : ''}</div></div><span class="more">›</span></div>`;
+}
+function renderSearch(q) {
+  const res = findStops(q), box = $('#searchRes');
+  if (!q.trim()) { box.innerHTML = `<p class="hint" style="margin:0">Digite o número da casa (ex.: <b>1500</b>) ou parte do endereço. Toque no resultado para ver no mapa, navegar ou marcar.</p>`; return; }
+  box.innerHTML = res.map(stopRow).join('') + (/[a-zà-ú]/i.test(q) && q.trim().length >= 4
+    ? `<button class="btn block" data-act="search-map" data-q="${esc(q.trim())}">Procurar "${esc(q.trim())}" no mapa de São Carlos</button>` : '')
+    + (!res.length && !/[a-zà-ú]/i.test(q) ? '<p class="hint" style="margin:0">Nenhuma parada com esse número.</p>' : '');
+}
+let searchMarker = null;
+async function searchOnMap(q) {
+  const tmp = {raw: q, key: houseKey(q), pk: {}};
+  toast('Procurando…'); await geocodeStop(tmp);
+  if (tmp.lat == null) return toast(tmp.netErr ? 'Sem sinal para procurar agora' : 'Não achei esse endereço em São Carlos');
+  showTab('map');
+  setTimeout(() => {
+    searchMarker?.remove();
+    searchMarker = L.marker([tmp.lat, tmp.lng], {zIndexOffset: 2000, icon: L.divIcon({className: '', html: '<div class="npin big" style="background:#000">?</div>', iconSize: [46, 46], iconAnchor: [23, 23]})}).addTo(map)
+      .bindPopup(`<b>${esc(tmp.street || q)}${tmp.number && tmp.number !== 's/n' ? ', nº ' + esc(extractNumber(q)) : ''}</b><br>${tmp.geo === 'approx' ? 'Posição aproximada (meio da rua)' : 'Posição estimada pelo número'}<br><button class="btn small primary" data-act="search-add" data-q="${esc(q)}">Adicionar como parada</button>`).openPopup();
+    map.setView([tmp.lat, tmp.lng], 17);
+  }, 200);
+}
+
+/* ---------------- Voltar: botão do topo e gesto/botão de voltar do celular ---------------- */
+const UI = {stack: [], tab: 'stops'};
+function pushUI(type, data = {}) { UI.stack.push({type, ...data}); try { history.pushState({rf: UI.stack.length}, ''); } catch (e) {} updBack(); }
+function updBack() { const b = $('#backBtn'); if (b) b.hidden = !(UI.tab !== 'stops' || NV.on || $('#sheetBg').classList.contains('show') || !$('#searchCard').hidden || pickFor); }
+function goBack() {
+  while (UI.stack.length) {
+    const e = UI.stack.pop();
+    if (e.type === 'sheet' && $('#sheetBg').classList.contains('show')) { closeSheet(); return updBack(); }
+    if (e.type === 'nav' && NV.on) { navStop(); return updBack(); }
+    if (e.type === 'pick' && pickFor) { pickFor = null; pickMode = null; $('#pickbar').style.display = 'none'; return updBack(); }
+    if (e.type === 'search' && !$('#searchCard').hidden) { $('#searchCard').hidden = true; return updBack(); }
+    if (e.type === 'tab' && UI.tab !== e.prev) { showTab(e.prev, false); return updBack(); }
+  }
+  if ($('#sheetBg').classList.contains('show')) closeSheet();
+  else if (NV.on) navStop();
+  else if (UI.tab !== 'stops') showTab('stops', false);
+  updBack();
+}
+window.addEventListener('popstate', goBack);
+function showSheet() { $('#sheetBg').classList.add('show'); pushUI('sheet'); }
+
 /* ---------------- Navegação e eventos ---------------- */
-function showTab(t) {
+function showTab(t, push = true) {
+  if (push && t !== UI.tab) pushUI('tab', {prev: UI.tab});
+  UI.tab = t; setTimeout(updBack, 0);
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.id === 't-' + t));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   window.scrollTo(0, 0);
@@ -1853,22 +1973,43 @@ async function navRoute(from, to) {
   const steps = r.legs[0].steps.map(x => ({type: x.maneuver.type, mod: x.maneuver.modifier, name: x.name || '', exit: x.maneuver.exit, dist: x.distance, loc: {lat: x.maneuver.location[1], lng: x.maneuver.location[0]}}));
   return {geom: r.geometry.coordinates.map(c => ({lat: c[1], lng: c[0]})), steps, dist: r.distance};
 }
+function navSize() { const d = Math.ceil(Math.hypot(innerWidth, innerHeight) * 1.25); $('#navView').style.setProperty('--nd', d + 'px'); NV.map?.invalidateSize(); }
+window.addEventListener('resize', () => { if (NV.on) navSize(); });
+function navRotate() { // gira o mapa para a direção do carro (ou deixa o norte para cima)
+  const h = NV.hAcc ?? NV.hs ?? 0, rot = NV.rotOn ? -h : 0;
+  $('#navView').style.setProperty('--rot', rot + 'deg');
+  document.querySelectorAll('#navMap .upright').forEach(e => { e.style.transform = `rotate(${-rot}deg)`; }); // números sempre em pé
+  const el = NV.me?.getElement()?.querySelector('.nav-me'); if (el) el.style.transform = `rotate(${h}deg)`; // dentro do mapa girado: aponta para cima na tela
+  $('#navRotBtn').style.background = NV.rotOn ? 'var(--btnbg)' : ''; $('#navRotBtn').style.color = NV.rotOn ? 'var(--btntx)' : '';
+  if (NV.map) NV.rotOn ? NV.map.dragging.disable() : NV.map.dragging.enable();
+}
+function navFocus(ids) { // mostra a casa no mapa da navegação (volta a seguir o carro depois de 12 s)
+  const list = S.stops.filter(x => ids.includes(x.id) && x.lat != null); if (!list.length || !NV.map) return;
+  NV.follow = false; clearTimeout(NV.focusT);
+  if (list.length === 1) NV.map.setView([list[0].lat, list[0].lng], 18); else NV.map.fitBounds(list.map(x => [x.lat, x.lng]), {padding: [60, 60], maxZoom: 18});
+  NV.focusT = setTimeout(() => { NV.follow = true; if (NV.here) NV.map.setView([NV.here.lat, NV.here.lng], 17); }, 12000);
+}
 function navEnsureMap() {
   if (NV.map || !window.L) return;
-  NV.map = L.map('navMap', {zoomControl: false, attributionControl: true}).setView([SC.lat, SC.lng], 17);
+  navSize();
+  NV.map = L.map('navMap', {zoomControl: false, attributionControl: false}).setView([SC.lat, SC.lng], 17);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores do OpenStreetMap</a>'}).addTo(NV.map);
   NV.layer = L.layerGroup().addTo(NV.map);
   NV.map.on('dragstart', () => { NV.follow = false; });
+  NV.rotOn = S.settings.navRot !== false;
 }
 function navDraw() {
   if (!NV.map) return; NV.layer.clearLayers();
-  for (const s of proxPending()) if (s !== NV.stop) L.circleMarker([s.lat, s.lng], {radius: 6, color: '#fff', weight: 2, fillColor: RCOL[(s.region ?? 0) % 8], fillOpacity: .9}).addTo(NV.layer);
-  if (NV.route) { L.polyline(NV.route.geom, {color: '#fff', weight: 10, opacity: .9}).addTo(NV.layer); L.polyline(NV.route.geom, {color: '#2563eb', weight: 7}).addTo(NV.layer); }
-  else if (NV.here && NV.stop) L.polyline([[NV.here.lat, NV.here.lng], [NV.stop.lat, NV.stop.lng]], {color: '#2563eb', weight: 5, dashArray: '10 10'}).addTo(NV.layer);
+  for (const s of proxPending()) if (s !== NV.stop) // outras paradas: círculo com o número da parada
+    L.marker([s.lat, s.lng], {icon: L.divIcon({className: '', html: `<div class="upright"><div class="npin" style="background:${RCOL[(s.region ?? 0) % 8]}">${s.order ?? ''}</div></div>`, iconSize: [30, 30], iconAnchor: [15, 15]})}).addTo(NV.layer);
+  if (NV.route) { L.polyline(NV.route.geom, {color: '#fff', weight: 13, opacity: .95}).addTo(NV.layer); L.polyline(NV.route.geom, {color: '#3b82f6', weight: 8}).addTo(NV.layer); }
+  else if (NV.here && NV.stop) L.polyline([[NV.here.lat, NV.here.lng], [NV.stop.lat, NV.stop.lng]], {color: '#3b82f6', weight: 6, dashArray: '12 10'}).addTo(NV.layer);
   if (NV.stop) { const n = pkCount(NV.stop);
-    L.marker([NV.stop.lat, NV.stop.lng], {zIndexOffset: 900, icon: L.divIcon({className: '', html: `<div style="position:relative"><div class="pin" style="background:${RCOL[(NV.stop.region ?? 0) % 8]};width:38px;height:38px"><i style="font-size:13px">${NV.stop.order ?? ''}</i></div>${n > 1 ? `<span class="pin-b">${n}</span>` : ''}</div>`, iconSize: [38, 38], iconAnchor: [19, 38]})}).addTo(NV.layer); }
+    L.marker([NV.stop.lat, NV.stop.lng], {zIndexOffset: 900, icon: L.divIcon({className: '', iconSize: [46, 46], iconAnchor: [23, 23],
+      html: `<div class="upright" style="position:relative"><div class="npin big" style="background:${RCOL[(NV.stop.region ?? 0) % 8]}">${NV.stop.order ?? ''}</div>${n > 1 ? `<span class="pin-b" style="top:-6px;right:-8px">${n}</span>` : ''}${NV.stop.number && NV.stop.number !== 's/n' ? `<div class="nlbl">nº ${esc(NV.stop.number)}</div>` : ''}</div>`})}).addTo(NV.layer); }
+  navRotate();
 }
-function navMeIcon() { return L.divIcon({className: '', iconSize: [34, 34], iconAnchor: [17, 17], html: `<div class="nav-me" style="transform:rotate(${NV.heading}deg)"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M12 2 L20 21 L12 16.5 L4 21 Z" fill="#2563eb" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div>`}); }
+function navMeIcon() { return L.divIcon({className: '', iconSize: [44, 44], iconAnchor: [22, 22], html: `<div class="nav-me" style="width:44px;height:44px"><svg viewBox="0 0 24 24" width="44" height="44"><path d="M12 2 L20 21 L12 16.5 L4 21 Z" fill="#3b82f6" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div>`}); }
 function bearing(a, b) { const t = Math.PI / 180, y = Math.sin((b.lng - a.lng) * t) * Math.cos(b.lat * t), x = Math.cos(a.lat * t) * Math.sin(b.lat * t) - Math.sin(a.lat * t) * Math.cos(b.lat * t) * Math.cos((b.lng - a.lng) * t); return (Math.atan2(y, x) / t + 360) % 360; }
 const CARD = ['norte', 'nordeste', 'leste', 'sudeste', 'sul', 'sudoeste', 'oeste', 'noroeste'];
 function navPanel() {
@@ -1892,7 +2033,7 @@ function navPanel() {
   bot.dataset.k = bkey; bot.className = NV.arrived ? 'arrived' : '';
   bot.innerHTML = `<div class="row" style="align-items:flex-start"><div style="min-width:0">
       <div class="meta">${NV.arrived ? 'VOCÊ CHEGOU' : `Parada ${st.order ?? '–'}${st.region != null ? ` · região ${LET[st.region]}` : ''} · faltam ${left}`}</div>
-      <div class="dest">${esc(st.raw)}</div>
+      <div class="dest" data-act="nav-focus" style="cursor:pointer">${esc(st.raw)}</div>
       <div class="meta" style="color:var(--pktx);font-weight:700" id="navMeta">${metaTxt}</div></div>
       <button class="btn small" style="flex:0 0 auto" data-act="nav-stop">Sair</button></div>
     <div class="grid2" style="margin-top:8px"><button class="btn ok" data-act="nav-done" data-id="${st.id}">Entregue</button><button class="btn bad" data-act="fail" data-id="${st.id}">Não entregue</button></div>
@@ -1927,13 +2068,16 @@ function navPos(p) {
   if (!NV.on) return;
   const here = {lat: p.coords.latitude, lng: p.coords.longitude}, acc = p.coords.accuracy;
   const h = p.coords.heading, spd = p.coords.speed;
-  if (h != null && !isNaN(h) && spd > 1) NV.heading = h; else if (NV.prev && mts(NV.prev, here) > 6) NV.heading = bearing(NV.prev, here);
+  if (h != null && !isNaN(h) && spd > 1.5) NV.heading = h; else if (NV.prev && mts(NV.prev, here) > 8) NV.heading = bearing(NV.prev, here);
+  { const dh = ((NV.heading - (NV.hs ?? NV.heading)) + 540) % 360 - 180; NV.hs = ((NV.hs ?? NV.heading) + dh * 0.5 + 360) % 360; // suaviza a virada do mapa
+    const da = ((NV.hs - ((NV.hAcc ?? NV.hs) % 360 + 360) % 360) + 540) % 360 - 180; NV.hAcc = (NV.hAcc ?? NV.hs) + da; } // sem dar a volta inteira ao passar pelo norte
   if (!NV.prev || mts(NV.prev, here) > 6) NV.prev = here;
   const first = !NV.here; NV.here = here;
   if (NV.map) {
     if (!NV.me) NV.me = L.marker([here.lat, here.lng], {icon: navMeIcon(), zIndexOffset: 1000}).addTo(NV.map);
-    else { NV.me.setLatLng([here.lat, here.lng]); const el = NV.me.getElement()?.querySelector('.nav-me'); if (el) el.style.transform = `rotate(${NV.heading}deg)`; }
-    if (NV.follow) NV.map.setView([here.lat, here.lng], Math.max(NV.map.getZoom(), 16), {animate: true});
+    else NV.me.setLatLng([here.lat, here.lng]);
+    if (NV.follow) NV.map.setView([here.lat, here.lng], Math.max(NV.map.getZoom(), 17), {animate: true});
+    navRotate();
   }
   if (first || (!NV.route && !NV.routing && Date.now() - NV.lastReroute > 15000)) { NV.lastReroute = Date.now(); navGo().then(() => { if (first && NV.route) navSay(`Indo para ${NV.stop.raw.replace(/,/g, '')}. ${stepText(NV.route.steps[0])}.`); }); }
   const st = NV.stop;
@@ -1969,7 +2113,9 @@ async function navStart(id) {
   const st = (id && S.stops.find(x => x.id === id && x.status === 'pending')) || nextStop();
   if (!st) return toast('Nenhuma parada pendente');
   if (!navigator.geolocation) return toast('Este celular não tem GPS disponível');
-  $('#navView').hidden = false; document.body.classList.add('navon'); navEnsureMap(); setTimeout(() => NV.map?.invalidateSize(), 50);
+  $('#navView').hidden = false; document.body.classList.add('navon'); navEnsureMap(); setTimeout(navSize, 50);
+  if (!NV.on) pushUI('nav');
+  S.navOn = true; S.navStopId = st.id; saveNow(); // se o celular fechar o app, a navegação volta sozinha
   if (!PX.on) proxStart(true); // avisos de pacote por perto durante a navegação (desliga ao sair, se você não tinha ligado)
   Object.assign(NV, {on: true, stop: st, route: null, arrived: false, spoken: {}, follow: true, off: 0});
   gpsSub(navPos); NV.watch = 1;
@@ -1982,7 +2128,7 @@ function navStop() {
   Object.assign(NV, {on: false, watch: null, route: null, here: null, me: null});
   NV.layer?.clearLayers(); if (NV.map) NV.map.eachLayer(l => { if (l instanceof L.Marker) NV.map.removeLayer(l); });
   $('#navView').hidden = true; document.body.classList.remove('navon'); try { speechSynthesis.cancel(); } catch (e) {}
-  renderAll();
+  S.navOn = false; saveNow(); renderAll(); setTimeout(updBack, 0);
 }
 function navNext() { // depois de entregar (ou adiar/falhar) a parada atual, segue para a próxima
   if (!NV.on) return;
@@ -1991,6 +2137,30 @@ function navNext() { // depois de entregar (ou adiar/falhar) a parada atual, seg
   Object.assign(NV, {stop: nx, route: null, arrived: false, spoken: {}, follow: true, off: 0});
   navDraw(); navPanel();
   navGo().then(() => { const n = pkCount(nx); navSay(`Próxima parada: ${nx.raw.replace(/,/g, '')}, ${n > 1 ? n + ' pacotes' : 'um pacote'}${NV.route ? `, ${sayD(NV.total)}. ${stepText(NV.route.steps[0])}` : ''}.`); });
+}
+
+/* ---------------- Detalhe da parada (toque no endereço) ---------------- */
+function openStop(id) {
+  const s = S.stops.find(x => x.id === id); if (!s) return;
+  const n = pkCount(s), inRoute = S.route?.ids.includes(s.id);
+  $('#sheet').innerHTML = `<div class="row" style="align-items:center"><span class="ordb" style="background:${s.region != null ? RCOL[s.region % 8] : '#3a3a3a'};flex:0 0 auto">${s.order ?? '–'}</span>
+      <div style="min-width:0"><div class="hint" style="margin:0">${inRoute ? `Parada ${s.order}${s.region != null ? ` · região ${LET[s.region]}` : ''}` : 'Fora da rota (otimize para incluir)'}</div><h3 style="margin:2px 0 0">${esc(s.raw)}</h3></div></div>
+    <div class="hint" style="margin:8px 0 0"><b style="color:var(--tx);font-size:15px">nº ${esc(s.number)}</b> · ${n > 1 ? `<b style="color:var(--pktx)">${n} pacotes</b>` : '1 pacote'}${s.status === 'done' ? ' · entregue' : s.status === 'fail' ? ` · não entregue (${REASONS[s.reason] || ''})` : s.later ? ' · voltar depois' : ''}${s.lat == null ? ' · sem local no mapa' : ''}</div>
+    ${s.status === 'pending' ? `<div class="grid2" style="margin-top:12px"><button class="btn ok" data-act="done" data-id="${s.id}">Entregue</button><button class="btn bad" data-act="fail" data-id="${s.id}">Não entregue</button></div>`
+      : `<button class="btn block" style="margin-top:12px" data-act="undo" data-id="${s.id}">Desfazer (voltar a pendente)</button>`}
+    ${s.lat != null ? `<div class="grid2" style="margin-top:8px"><button class="btn" data-act="stop-map" data-id="${s.id}">Ver no mapa</button>${s.status === 'pending' ? `<button class="btn primary" data-act="nav-start" data-id="${s.id}">Navegar até aqui</button>` : `<a class="btn" href="${wazeUrl(s)}" target="_blank" rel="noopener">Waze</a>`}</div>
+      ${s.status === 'pending' ? `<div class="grid2" style="margin-top:8px"><a class="btn" href="${wazeUrl(s)}" target="_blank" rel="noopener">Waze</a><a class="btn" href="${gmapsUrl(s)}" target="_blank" rel="noopener">Google Maps</a></div>` : ''}` : ''}
+    <div class="grid2" style="margin-top:8px"><button class="btn" data-act="menu" data-id="${s.id}">Editar</button><button class="btn" data-act="sheet-close">Fechar</button></div>`;
+  showSheet();
+}
+function showOnMap(ids, open) { // mostra paradas no mapa (uma: centraliza e abre; várias: enquadra todas)
+  const list = S.stops.filter(x => ids.includes(x.id) && x.lat != null); if (!list.length) return toast('Sem local no mapa');
+  showTab('map');
+  setTimeout(() => {
+    if (!map) return;
+    if (list.length === 1) { if (open) map.once('moveend', () => setTimeout(() => MK[list[0].id]?.openPopup(), 50)); map.setView([list[0].lat, list[0].lng], 17, {animate: false}); if (open) map.fire('moveend'); }
+    else map.fitBounds(list.map(x => [x.lat, x.lng]), {padding: [40, 40], maxZoom: 17});
+  }, 250);
 }
 
 /* ---------------- Rota pronta: iniciar ---------------- */
@@ -2009,11 +2179,11 @@ function openStartSheet(avisos = '') {
       <div class="tx"><div class="sub">${started ? 'Próxima parada' : 'Primeira parada'}</div><div><b>${esc(nx.raw)}</b></div><div class="sub" style="color:var(--pktx)">${n > 1 ? `${n} pacotes` : '1 pacote'}</div></div></div>
     <button class="btn primary block" style="margin-top:12px;font-size:18px;min-height:58px" data-act="nav-start" data-id="${nx.id}">${started ? 'Continuar rota' : 'Iniciar rota'}</button>
     <button class="btn block" style="margin-top:8px" data-act="sheet-close">Ver a lista primeiro</button>`;
-  $('#sheetBg').classList.add('show');
+  showSheet();
 }
 
 /* ---------------- Menu "Não entregue" ---------------- */
-function closeSheet() { $('#sheetBg').classList.remove('show'); }
+function closeSheet() { $('#sheetBg').classList.remove('show'); setTimeout(updBack, 0); }
 function openFail(id) {
   const s = S.stops.find(x => x.id === id); if (!s) return;
   map?.closePopup(); const n = pkCount(s);
@@ -2024,7 +2194,7 @@ function openFail(id) {
     <button class="opt" data-act="failwhy" data-why="refused" data-id="${id}"><div>Recusado<small>Não entregue</small></div></button>
     <button class="opt" data-act="failwhy" data-why="other" data-id="${id}"><div>Outro motivo<small>Não entregue</small></div></button>
     <button class="btn block" style="margin-top:12px" data-act="sheet-close">Cancelar</button>`;
-  $('#sheetBg').classList.add('show');
+  showSheet();
 }
 function later(id) {
   const s = S.stops.find(x => x.id === id); if (!s) return;
@@ -2047,7 +2217,7 @@ function openEdit(id, mode = 'edit') {
       ${wrong ? `<button class="btn bad" data-act="failwhy" data-why="address" data-id="${id}">Não sei o certo</button>` : `<button class="btn bad" data-act="edit-del" data-id="${id}">Excluir</button>`}
     </div>
     <button class="btn block" style="margin-top:8px" data-act="sheet-close">Cancelar</button>`;
-  $('#sheetBg').classList.add('show');
+  showSheet();
   const inp = $('#editAddr'), paint = attachSuggest(inp, $('#editSug'), $('#editCheck'));
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') document.querySelector('[data-act=edit-save]').click(); });
   const c = checkAddr(inp.value); $('#editCheck').className = 'check ' + c.cls; $('#editCheck').textContent = c.txt;
@@ -2125,7 +2295,10 @@ document.addEventListener('click', async e => {
       }
       break;
     }
-    case 'geocode': geocodeAll(); break;
+    case 'geocode': openSearch(); break;
+    case 'search-close': $('#searchCard').hidden = true; updBack(); break;
+    case 'search-map': searchOnMap(t.dataset.q); break;
+    case 'search-add': { const q = t.dataset.q; map?.closePopup(); const r = addAddress(q, 1, curPlat); saveNow(); renderAll(); geocodeAll(); showTab('stops'); toast(r === 'merged' ? 'Pacote somado na casa' : 'Parada adicionada'); } break;
     case 'optimize': optimize(); break;
     case 'pk-': if (s) { const k = Object.keys(s.pk).find(k => s.pk[k] > 0); if (pkCount(s) > 1) { s.pk[k]--; if (!s.pk[k]) delete s.pk[k]; } save(); renderAll(); } break;
     case 'pk+': if (s) { const k = Object.keys(s.pk)[0] || curPlat; s.pk[k] = (s.pk[k] || 0) + 1; save(); renderAll(); } break;
@@ -2168,12 +2341,20 @@ document.addEventListener('click', async e => {
     case 'nav-stop': navStop(); break;
     case 'nav-done': setStatus(id, 'done'); break;
     case 'nav-mute': NV.mute = !NV.mute; if (NV.mute) try { speechSynthesis.cancel(); } catch (e) {} navPanel(); break;
+    case 'nav-rot': NV.rotOn = !NV.rotOn; S.settings.navRot = NV.rotOn; saveNow(); navRotate(); toast(NV.rotOn ? 'Mapa gira com o carro' : 'Norte para cima'); break;
     case 'nav-center': NV.follow = true; if (NV.here) NV.map?.setView([NV.here.lat, NV.here.lng], 17); break;
     case 'prox-off': proxStop(); toast('Aviso de pacote por perto desligado'); break;
     case 'prox-close': $('#prox').hidden = true; break;
     case 'prox-done': { const rows = document.querySelectorAll('#prox [data-act=prox-done]'); setStatus(id, 'done');
       if (rows.length > 1) { t.textContent = '✓ Feito'; t.disabled = true; t.classList.remove('primary'); if ([...rows].every(b => b.disabled)) $('#prox').hidden = true; } else $('#prox').hidden = true; } break;
-    case 'prox-map': $('#prox').hidden = true; if (s) { showTab('map'); setTimeout(() => map?.setView([s.lat, s.lng], 17), 150); } break;
+    case 'prox-map': { $('#prox').hidden = true; const ids = t.dataset.ids ? t.dataset.ids.split(',') : [id];
+      if (NV.on) navFocus(ids); else showOnMap(ids, ids.length === 1); } break;
+    case 'stop': openStop(id); break;
+    case 'stop-map': closeSheet(); showOnMap([id], true); break;
+    case 'map-ids': showOnMap(t.dataset.ids.split(','), false); break;
+    case 'nav-focus': navFocus([NV.stop?.id]); break;
+    case 'back': if (UI.stack.length) history.back(); else goBack(); break;
+    case 'reopen-day': reopenDay(); break;
     case 'clear-stops': if (confirm('Apagar todas as paradas de hoje?')) { S.stops = []; S.route = null; saveNow(); renderAll(); } break;
     case 'clear-all': if (confirm('Apagar TUDO, inclusive histórico e ajustes?')) { [LS, LSG, LSA, 'rotafacil.ruas', 'rotafacil.geom'].forEach(k => localStorage.removeItem(k)); location.reload(); } break;
   }
@@ -2191,6 +2372,7 @@ Object.entries(RANGES).forEach(([id, [lo, hi, label]]) => $('#' + id).addEventLi
   if (!(v >= lo && v <= hi)) { e.target.value = show(S.settings[id]); return toast(`${label}: use um valor entre ${show(lo)} e ${show(hi)}. Mantive ${show(S.settings[id])}.`, 4500); }
   S.settings[id] = v; saveNow(); renderCost(); renderHeader(); toast(`${label}: ${show(v)} `, 1500);
 }));
+$('#searchQ').addEventListener('input', e => renderSearch(e.target.value));
 $('#backupFile').addEventListener('change', e => { const f = e.target.files?.[0]; if (f) backupIn(f); e.target.value = ''; });
 $('#regions').addEventListener('change', e => { S.settings.regions = e.target.value; save(); toast('Otimize de novo para aplicar'); });
 $('#roundTrip').addEventListener('change', e => { S.settings.roundTrip = e.target.checked; save(); });
@@ -2215,7 +2397,10 @@ $('#proxDist').addEventListener('change', e => { S.settings.proxDist = +e.target
   for (const x of S.stops) { const nk = houseKey(x.raw); if (nk !== x.key) x.key = nk; if (/\(teste \d+\)/.test(x.raw)) x.demo = true; }
 })();
 renderAll();
+try { history.replaceState({rf: 0}, ''); } catch (e) {}
+if (recovered) toast('Sua rota de hoje foi recuperada');
 if (S.settings.proxOn) proxStart();
+if (S.navOn && S.stops.some(x => x.status === 'pending' && x.lat != null)) setTimeout(() => navStart(S.navStopId), 600); // celular fechou o app no meio da rota
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').catch(() => {});
