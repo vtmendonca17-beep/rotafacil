@@ -468,7 +468,7 @@ const pkTags = s => { const n = pkCount(s); return `<span class="tag" style="bac
    ========================================================= */
 const LS = 'rotafacil.v1', LSG = 'rotafacil.geo';
 const DEF = {vehicle: 'palio', kmPerL: 10, fuelPrice: 6.29, city: 'São Carlos, SP', start: null, startLabel: '', regions: 'auto',
-  roundTrip: false, useRoads: true, roadFactor: 1.35, avgSpeed: 25, minPerStop: 1.4, learnGps: true, theme: 'dark', proxVoice: true, proxDist: 40, payBase: 1.8, payBonus: 2, goalPct: 96};
+  roundTrip: false, useRoads: true, roadFactor: 1.35, avgSpeed: 25, minPerStop: 2, learnGps: true, theme: 'dark', proxVoice: true, proxDist: 40, payBase: 1.8, payBonus: 2, goalPct: 96};
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(LS));
@@ -1490,7 +1490,7 @@ function learnDay() { // tempo real por parada e quanto a ordem do app foi segui
   const work = gaps.filter(g => g < 20); // tira pausas de 20 min ou mais (almoço, buscar mais pacotes, abastecer)
   out.mins = Math.round(work.reduce((a, b) => a + b, 0));          // tempo trabalhando de verdade
   out.lote = seq.filter(s => s.lote).length;
-  if (seq.length >= 10 && out.mins > 0) {                          // vale mesmo marcando em lote: tempo total ÷ casas
+  if (seq.length >= 10 && out.mins > 0 && out.lote <= seq.length * 0.4) { // marcou a maioria em lote (ex.: confirmou em outro app): o horário não é o da entrega, não aprende
     out.perStop = +(out.mins / (seq.length - 1)).toFixed(2);
     F.minPerStop = F.minPerStop ? +(F.minPerStop * 0.6 + out.perStop * 0.4).toFixed(2) : out.perStop;
   }
@@ -2451,10 +2451,10 @@ $('#proxDist').addEventListener('change', e => { S.settings.proxDist = +e.target
       const est = await houseByNumber(rua, a.number);
       if (est && mts(est, h) > 300) { h.lat = +est.lat.toFixed(6); h.lng = +est.lng.toFixed(6); h.src = 'est'; delete h.gpsN; n++; }
     }
-    if (S.settings.minPerStop === 2) S.settings.minPerStop = DEF.minPerStop; // padrão antigo → calibrado
     F.v3 = true; F.v3fixed = n; saveArchive(); saveNow();
     if (n) toast(`Corrigi ${n} casa(s) com posição aprendida errada`, 4000);
   }, 1500);
+  if (!F.v4) { if (S.settings.minPerStop === 1.4) S.settings.minPerStop = 2; F.v4 = true; saveNow(); } // desfaz o ajuste de tempo feito com dados de lote
   for (const x of S.stops) { const nk = houseKey(x.raw); if (nk !== x.key) x.key = nk; if (/\(teste \d+\)/.test(x.raw)) x.demo = true; }
 })();
 renderAll();
