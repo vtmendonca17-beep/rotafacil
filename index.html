@@ -340,6 +340,11 @@ body.navon #toast{bottom:auto;top:42%}
     <button class="btn block" style="margin-top:10px" data-act="demo">Gerar entregas de teste</button>
   </div>
   <div class="card">
+    <h2>Contramão</h2>
+    <p class="hint" style="margin-top:0" id="ctmInfo"></p>
+    <button class="btn small" id="ctmClear" data-act="ctm-clear" hidden>Apagar todas</button>
+  </div>
+  <div class="card">
     <h2>Backup</h2>
     <p class="hint" style="margin-top:0">Guarda uma cópia do histórico, ganhos, casas aprendidas, pinos, a rota de hoje e o trajeto do GPS (mande para o seu WhatsApp ou e-mail). Num celular novo, use "Restaurar".</p>
     <div class="actions" style="margin-top:10px"><button class="btn primary" data-act="backup-out">Enviar backup</button><button class="btn" data-act="backup-save">Salvar no celular</button></div>
@@ -493,6 +498,7 @@ S.history.forEach(h => { if (!h.pay) h.pay = {payBase: DEF.payBase, payBonus: DE
 const stateJSON = () => JSON.stringify(S, function (k, v) { return k === 'geom' || (this === S && archiveOK && (k === 'history' || k === 'freq' || k === 'pins')) ? undefined : v; });
 function freeCaches() { ['rotafacil.ruas', 'rotafacil.geo', 'rotafacil.geom'].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} }); geoCache = {}; }
 function saveArchive() { // true só se gravou de verdade
+  LCAL = null; // casas aprendidas mudaram: refaz a numeração das ruas
   const data = JSON.stringify({history: S.history, freq: S.freq, pins: S.pins});
   for (let i = 0; i < 2; i++) {
     try { localStorage.setItem(LSA, data); archiveOK = true; return true; } catch (e) { freeCaches(); }
@@ -757,7 +763,31 @@ const nkey = t => norm(spellStreet(t));
 let CAL = null, CHN = null;
 function calFor(name) {
   if (!CAL) { CAL = new Map(); if (typeof SC_NUM !== 'undefined') for (const [k, v] of Object.entries(SC_NUM)) { const key = nkey(k); CAL.set(key, (CAL.get(key) || []).concat(v)); } }
-  return CAL.get(nkey(name)) || [];
+  const osm = CAL.get(nkey(name)) || [], mine = learnedCal().get(nkey(name)) || [];
+  if (!mine.length) return osm;
+  const ns = new Set(mine.map(c => c[0])); return mine.concat(osm.filter(c => !ns.has(c[0]))); // casa medida por você vale mais que a do mapa
+}
+// Casas onde você marcou "Entregue" na porta (GPS): ensinam a numeração da rua (direção e onde começa)
+var LCAL = null; // var: o arquivo pode ser gravado antes desta linha rodar
+function learnedCal() {
+  if (LCAL) return LCAL; LCAL = new Map();
+  const all = [];
+  const add = (raw, street, lat, lng) => {
+    const a = splitAddr(raw), n = parseInt(a.number, 10); if (!(n > 0) || lat == null) return;
+    const rua = matchStreet(street || a.street) || street; if (rua) all.push({k: nkey(rua), n, lat, lng, at: lat.toFixed(4) + ',' + lng.toFixed(4)});
+  };
+  try {
+    for (const h of Object.values(S.freq?.h || {})) if (h.src === 'gps') add(h.raw, h.street, h.lat, h.lng);
+    for (const x of S.stops || []) if (x.status === 'done' && x.gps && !x.lote) add(x.raw, x.street, x.gps.lat, x.gps.lng); // vale já no mesmo dia
+  } catch (e) {}
+  // mesmo ponto para casas de ruas diferentes = marcou várias de um lugar só: não ensina numeração
+  const ruasNoPonto = new Map(); for (const c of all) { if (!ruasNoPonto.has(c.at)) ruasNoPonto.set(c.at, new Set()); ruasNoPonto.get(c.at).add(c.k); }
+  for (const c of all) {
+    if (ruasNoPonto.get(c.at).size >= 2) continue;
+    if (!LCAL.has(c.k)) LCAL.set(c.k, []);
+    const L = LCAL.get(c.k), o = L.find(x => x[0] === c.n); if (o) { o[1] = c.lat; o[2] = c.lng; } else L.push([c.n, c.lat, c.lng]);
+  }
+  return LCAL;
 }
 function localChains(name) {
   if (!CHN) {
@@ -841,7 +871,7 @@ async function houseByNumber(road, number) {
   for (const c of pool) { if (c[0] < n && (!lo || c[0] > lo[0])) lo = c; if (c[0] > n && (!hi || c[0] < hi[0])) hi = c; }
   if (lo && hi && hi[0] - lo[0] <= 400) {
     const A = {lat: lo[1], lng: lo[2]}, B = {lat: hi[1], lng: hi[2]}, t = (n - lo[0]) / (hi[0] - lo[0]);
-    if (mts(A, B) <= (hi[0] - lo[0]) * 2 + 120) { // as duas combinam com a numeração (não é erro do mapa)
+    if (mts(A, B) <= (hi[0] - lo[0]) * 1.4 + 60) { // as duas combinam com a numeração (não é erro do mapa)
       const c = chains.find(c => projectOn(c, A).d < 60 && projectOn(c, B).d < 60);
       if (c) { const pa = projectOn(c, A).pos, pb = projectOn(c, B).pos; return {...pointAt(c, pa + (pb - pa) * t), how: 'calibrado'}; }
       return {lat: A.lat + (B.lat - A.lat) * t, lng: A.lng + (B.lng - A.lng) * t, how: 'calibrado'};
@@ -861,20 +891,20 @@ async function houseByNumber(road, number) {
   const cand = chains.map(c => {
     const total = projectOn(c, c[c.length - 1]).total;
     const P = cal.map(p => ({n: p[0], ...projectOn(c, {lat: p[1], lng: p[2]})})).filter(p => p.d < 60);
-    let F = null;
+    let F = null, dir = 0;
     if (P.length >= 2) {
-      F = fit(P);
+      F = fit(P); dir = Math.sign(F.b);
       if (P.length >= 4 && F.b) { const Q = P.filter(p => Math.abs(F.my + F.b * (p.pos - F.mx) - p.n) < 150); if (Q.length >= 2 && Q.length < P.length) F = fit(Q); }
       if (!(Math.abs(F.b) > 0.5 && Math.abs(F.b) < 2)) F = null;
     }
     const ns = P.map(p => p.n), gapN = P.length ? (n < Math.min(...ns) ? Math.min(...ns) - n : n > Math.max(...ns) ? n - Math.max(...ns) : 0) : Infinity;
-    return {c, total, P, F, gapN, w: Math.min(...c.map(p => mts(p, SC))) - total * 0.3};
+    return {c, total, P, F, dir, gapN, w: Math.min(...c.map(p => mts(p, SC))) - total * 0.3};
   });
   cand.sort((a, b) => (a.gapN - b.gapN) || (a.w - b.w));
   const k = cand[0], fromStart = mts(k.c[0], SC) <= mts(k.c[k.c.length - 1], SC);
   let pos, how = 'regra';
   if (k.F) { pos = k.F.mx + (n - k.F.my) / k.F.b; how = 'calibrado'; }
-  else if (k.P.length === 1) pos = k.P[0].pos + (fromStart ? 1 : -1) * (n - k.P[0].n);
+  else if (k.P.length) { const q = k.P.slice().sort((a, b) => Math.abs(a.n - n) - Math.abs(b.n - n))[0]; pos = q.pos + (k.dir || (fromStart ? 1 : -1)) * (n - q.n); how = 'calibrado'; }
   else pos = fromStart ? n : k.total - n; // regra geral: 1 número ≈ 1 metro a partir da ponta mais perto do centro
   pos = Math.max(0, Math.min(k.total, pos));
   return {...pointAt(k.c, pos), how};
@@ -886,7 +916,8 @@ async function geocodeStop(s) {
   const pinned = S.pins?.[s.key] || S.pins?.[norm(s.raw)]; // lugar marcado à mão em outro dia
   if (pinned) { s.lat = pinned.lat; s.lng = pinned.lng; s.geo = 'manual'; return true; }
   const known = S.freq?.h?.[s.key] || S.freq?.h?.[norm(s.raw)]; // casa já entregue antes: usa o lugar guardado
-  if (known?.lat != null) { s.lat = known.lat; s.lng = known.lng; s.geo = known.src === 'gps' ? 'gps' : 'ok'; if (known.street) s.street = known.street; if (known.bairro) s.bairro = known.bairro; return true; }
+  const reEst = known?.src === 'est' && learnedCal().has(nkey(known.street || matchStreet(splitAddr(s.raw).street) || ''));
+  if (known?.lat != null && !reEst) { s.lat = known.lat; s.lng = known.lng; s.geo = known.src === 'gps' ? 'gps' : 'ok'; if (known.street) s.street = known.street; if (known.bairro) s.bairro = known.bairro; return true; }
   let netErr = 0;
   const cep = s.raw.match(/\b(\d{5})-?(\d{3})\b/);
   let viaStreet = null;
@@ -1961,7 +1992,7 @@ function showTab(t, push = true) {
   if (t === 'map') { initMap(); setTimeout(() => { map?.invalidateSize(); renderMap(!pickFor); }, 60); }
   if (t === 'cost') renderCost();
 }
-function renderAll() { renderHeader(); renderStart(); renderPlatChips(); renderStops(); renderRoute(); renderCost(); renderSettings(); renderMap(false); }
+function renderAll() { renderHeader(); renderStart(); renderPlatChips(); renderStops(); renderRoute(); renderCost(); renderSettings(); renderCtm(); renderMap(false); }
 
 function setStatus(id, status, reason) {
   const s = S.stops.find(x => x.id === id); if (!s) return;
@@ -1974,6 +2005,18 @@ function setStatus(id, status, reason) {
   if (status === 'fail') toast(`${REASONS[s.reason]}`);
   if (NV.on && NV.stop && NV.stop.id === id && status !== 'pending') navNext(); else if (NV.on) { navDraw(); navPanel(); }
 }
+async function restreet(s) { // reposiciona as casas pendentes da mesma rua com a numeração que você acabou de ensinar
+  LCAL = null;
+  const rua = matchStreet(s.street || splitAddr(s.raw).street); if (!rua) return;
+  let n = 0;
+  for (const x of S.stops) {
+    if (x === s || x.status !== 'pending' || x.geo !== 'est' || x.lat == null) continue;
+    if (matchStreet(x.street || splitAddr(x.raw).street) !== rua) continue;
+    const h = await houseByNumber(rua, x.number); if (!h || !inSC(h) || mts(h, x) < 15) continue;
+    x.lat = h.lat; x.lng = h.lng; n++;
+  }
+  if (n) { save(); try { renderAll(); } catch (e) {} toast(`Ajustei ${n} casa(s) da ${rua} pela numeração que você marcou`, 3500); }
+}
 function captureGps(s) { // a posição do celular na hora da entrega ensina onde a casa fica de verdade
   if (!navigator.geolocation) return;
   navigator.geolocation.getCurrentPosition(p => {
@@ -1981,6 +2024,7 @@ function captureGps(s) { // a posição do celular na hora da entrega ensina ond
     if (!(g.acc <= 35) || !inSC(g)) return;                 // GPS impreciso: ignora
     if (s.lat != null && mts(g, s) > 250) return;          // longe demais do endereço: marcou de outro lugar
     s.gps = {lat: +g.lat.toFixed(6), lng: +g.lng.toFixed(6), acc: Math.round(g.acc)}; save();
+    restreet(s);
   }, () => {}, {enableHighAccuracy: true, timeout: 15000, maximumAge: 20000});
 }
 
@@ -2013,12 +2057,72 @@ const stepArrow = st => st.type === 'arrive' ? '●' : (st.type === 'roundabout'
 const fmtD = m => m >= 1000 ? `${fmt(m / 1000, 1)} km` : `${Math.max(10, Math.round(m / 10) * 10)} m`;
 const sayD = m => m >= 1000 ? `${fmt(m / 1000, 1).replace(',0', '')} quilômetros` : `${Math.max(50, Math.round(m / 50) * 50)} metros`;
 function navSay(txt) { NV.log.push(txt); if (!NV.mute) say(txt); }
-async function navRoute(from, to) {
-  const j = await osrmJSON(`https://router.project-osrm.org/route/v1/driving/${from.lng.toFixed(6)},${from.lat.toFixed(6)};${to.lng.toFixed(6)},${to.lat.toFixed(6)}?overview=full&geometries=geojson&steps=true&continue_straight=false`, 12000, 2);
-  if (j.code !== 'Ok' || !j.routes?.length) throw new Error(j.code || 'sem rota');
-  const r = j.routes[0];
-  const steps = r.legs[0].steps.map(x => ({type: x.maneuver.type, mod: x.maneuver.modifier, name: x.name || '', exit: x.maneuver.exit, dist: x.distance, loc: {lat: x.maneuver.location[1], lng: x.maneuver.location[0]}}));
+function parseRoute(r) {
+  const steps = [];
+  r.legs.forEach((lg, li) => lg.steps.forEach(x => {
+    const t = x.maneuver.type;
+    if ((t === 'arrive' && li < r.legs.length - 1) || (t === 'depart' && li > 0)) { if (steps.length) steps[steps.length - 1].dist += x.distance; return; } // ponto de desvio não é parada
+    steps.push({type: t, mod: x.maneuver.modifier, name: x.name || '', exit: x.maneuver.exit, dist: x.distance, loc: {lat: x.maneuver.location[1], lng: x.maneuver.location[0]}});
+  }));
   return {geom: r.geometry.coordinates.map(c => ({lat: c[1], lng: c[0]})), steps, dist: r.distance};
+}
+async function navReq(pts, alt) {
+  const coords = pts.map(p => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
+  const j = await osrmJSON(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true&continue_straight=false${alt ? '&alternatives=3' : ''}`, 12000, 2);
+  if (j.code !== 'Ok' || !j.routes?.length) throw new Error(j.code || 'sem rota');
+  return j.routes.map(parseRoute);
+}
+function ctmHit(geom, L = S.freq?.ctm) { // primeira contramão anotada que este caminho atravessa (no sentido proibido)
+  if (!L?.length || geom.length < 2) return null;
+  let a0 = 90, a1 = -90, o0 = 180, o1 = -180; for (const p of geom) { a0 = Math.min(a0, p.lat); a1 = Math.max(a1, p.lat); o0 = Math.min(o0, p.lng); o1 = Math.max(o1, p.lng); }
+  for (const c of L) {
+    if (c.a.lat < a0 - .001 || c.a.lat > a1 + .001 || c.a.lng < o0 - .001 || c.a.lng > o1 + .001) continue;
+    const pa = projectOn(geom, c.a); if (pa.d > 15) continue;
+    const pb = projectOn(geom, c.b); if (pb.d > 15) continue;
+    if (pb.pos > pa.pos && pb.pos - pa.pos < mts(c.a, c.b) * 2 + 30) return c;
+  }
+  return null;
+}
+const ctmCount = g => (S.freq?.ctm || []).filter(c => ctmHit(g, [c])).length;
+async function navRoute(from, to) {
+  const list = await navReq([from, to], !!S.freq?.ctm?.length);
+  list.forEach(r => { r.hits = ctmCount(r.geom); });
+  let best = list.reduce((x, y) => y.hits < x.hits ? y : x);
+  if (!best.hits) return best;
+  // nenhuma opção livre: tenta passar por um ponto ao lado (a rua paralela)
+  const c = ctmHit(best.geom), mid = {lat: (c.a.lat + c.b.lat) / 2, lng: (c.a.lng + c.b.lng) / 2};
+  const kx = 111320 * Math.cos(mid.lat * Math.PI / 180), ky = 110540, dx = (c.b.lng - c.a.lng) * kx, dy = (c.b.lat - c.a.lat) * ky, len = Math.hypot(dx, dy) || 1;
+  const vias = [1, -1].map(side => ({lat: mid.lat + side * (dx / len) * 120 / ky, lng: mid.lng - side * (dy / len) * 120 / kx})); // rua paralela, de um lado e do outro
+  if (mts(from, c.a) < 60) vias.unshift({lat: c.a.lat - (dy / len) * 80 / ky, lng: c.a.lng - (dx / len) * 80 / kx}); // já está dentro dela: volta pelo outro sentido
+  for (const via of vias) {
+    try {
+      const [r] = await navReq([from, via, to], false); r.hits = ctmCount(r.geom);
+      if (r.hits < best.hits && r.dist < best.dist * 2 + 1500) { best = r; if (!r.hits) break; }
+    } catch (e) { break; }
+  }
+  if (best.hits) toast('Atenção: o caminho ainda passa por uma contramão que você anotou', 3500);
+  return best;
+}
+function navCtm() { // "aqui é contramão": anota o trecho e recalcula sem ele
+  const r = NV.route; if (!r) return toast('Ainda não há caminho calculado');
+  const k = r.steps.findIndex((x, i) => i > 0 && NV.cum[i] > NV.pos + 3);
+  const turn = k > 0 && r.steps[k].type !== 'arrive' && NV.cum[k] - NV.pos <= 80; // vai virar já: a contramão é a rua da próxima conversão
+  const from = turn ? NV.cum[k] : NV.pos;
+  if (NV.total - from < 20) return toast('A parada já está aqui');
+  const len = Math.min(60, NV.total - from - 8);
+  const a = pointAt(r.geom, from + 5), b = pointAt(r.geom, from + 5 + len);
+  const rua = (turn ? r.steps[k].name : (r.steps[k > 0 ? k - 1 : r.steps.length - 1] || {}).name) || 'esta rua';
+  const F = S.freq ||= {h: {}, r: {}}; F.ctm ||= [];
+  F.ctm.push({a: {lat: +a.lat.toFixed(6), lng: +a.lng.toFixed(6)}, b: {lat: +b.lat.toFixed(6), lng: +b.lng.toFixed(6)}, rua, at: Date.now()});
+  if (F.ctm.length > 300) F.ctm.splice(0, F.ctm.length - 300);
+  saveArchive(); renderCtm();
+  toast(`Anotado: contramão na ${rua}. Não mando mais por aí nesse sentido.`, 3500); navSay('Anotado. Recalculando.');
+  NV.lastReroute = Date.now(); navGo().then(() => { if (NV.route) navSay(stepText(NV.route.steps[0]) + '.'); });
+}
+function renderCtm() {
+  const el = $('#ctmInfo'); if (!el) return; const n = (S.freq?.ctm || []).length;
+  el.textContent = n ? `${n} contramão(s) anotada(s). A navegação desvia delas.` : 'Nenhuma anotada. Na navegação, toque em "Contramão" quando o caminho mandar entrar numa rua no sentido errado.';
+  $('#ctmClear').hidden = !n;
 }
 function navSize() { const d = Math.ceil(Math.hypot(innerWidth, innerHeight) * 1.25); $('#navView').style.setProperty('--nd', d + 'px'); NV.map?.invalidateSize(); }
 window.addEventListener('resize', () => { if (NV.on) navSize(); });
@@ -2084,7 +2188,7 @@ function navPanel() {
       <div class="meta" style="color:var(--pktx);font-weight:700" id="navMeta">${metaTxt}</div></div>
       <button class="btn small" style="flex:0 0 auto" data-act="nav-stop">Sair</button></div>
     <div class="grid2" style="margin-top:8px"><button class="btn ok" data-act="nav-done" data-id="${st.id}">Entregue</button><button class="btn bad" data-act="fail" data-id="${st.id}">Não entregue</button></div>
-    <a class="btn small block" style="margin-top:6px" href="${wazeUrl(st)}" target="_blank" rel="noopener">Abrir esta parada no Waze</a>`;
+    <div class="grid2" style="margin-top:6px"><button class="btn small" data-act="nav-ctm">Contramão</button><a class="btn small" href="${wazeUrl(st)}" target="_blank" rel="noopener">Abrir no Waze</a></div>`;
 }
 async function navGo() { // calcula o caminho pelas ruas até a parada atual
   if (!NV.here || !NV.stop) return;
@@ -2388,6 +2492,8 @@ document.addEventListener('click', async e => {
     case 'backup-in': $('#backupFile').click(); break;
     case 'nav-start': closeSheet(); navStart(id); break;
     case 'nav-stop': navStop(); break;
+    case 'nav-ctm': navCtm(); break;
+    case 'ctm-clear': if (confirm('Apagar todas as contramãos anotadas?')) { S.freq.ctm = []; saveArchive(); renderCtm(); toast('Contramãos apagadas'); } break;
     case 'nav-done': setStatus(id, 'done'); break;
     case 'nav-mute': NV.mute = !NV.mute; if (NV.mute) try { speechSynthesis.cancel(); } catch (e) {} navPanel(); break;
     case 'nav-rot': NV.rotOn = !NV.rotOn; S.settings.navRot = NV.rotOn; saveNow(); navRotate(); toast(NV.rotOn ? 'Mapa gira com o carro' : 'Norte para cima'); break;
