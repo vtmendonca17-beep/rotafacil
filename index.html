@@ -342,8 +342,9 @@ body.navon #toast{bottom:auto;top:42%}
   <div class="card">
     <h2>Backup</h2>
     <p class="hint" style="margin-top:0">Guarda uma cópia do histórico, ganhos, casas aprendidas, pinos, a rota de hoje e o trajeto do GPS (mande para o seu WhatsApp ou e-mail). Num celular novo, use "Restaurar".</p>
-    <div class="actions" style="margin-top:10px"><button class="btn" data-act="backup-out">Fazer backup</button><button class="btn" data-act="backup-in">Restaurar</button></div>
-    <input type="file" id="backupFile" accept=".json,application/json" hidden>
+    <div class="actions" style="margin-top:10px"><button class="btn primary" data-act="backup-out">Enviar backup</button><button class="btn" data-act="backup-save">Salvar no celular</button></div>
+    <div class="actions" style="margin-top:8px"><button class="btn" data-act="backup-copy">Copiar</button><button class="btn" data-act="backup-in">Restaurar</button></div>
+    <input type="file" id="backupFile" accept=".json,.txt,application/json,text/plain" hidden>
     <p class="hint" id="backupInfo"></p>
   </div>
   <div class="card">
@@ -1534,17 +1535,37 @@ function applyTheme() {
   const c = $('#themeChips'); if (c) c.innerHTML = Object.entries(THEMES).map(([k, v]) => `<button class="chip ${t === k ? 'on' : ''}" data-act="theme-set" data-theme="${k}">${v}</button>`).join('');
 }
 mqLight.addEventListener?.('change', () => { if ((S.settings.theme || 'auto') === 'auto') applyTheme(); });
-async function backupOut() {
-  trackFlush();
-  const data = {app: 'rotafacil', v: 2, at: Date.now(), settings: S.settings, history: S.history, freq: S.freq, pins: S.pins,
-    today: {stops: S.stops, route: S.route ? {...S.route, geom: null} : null, kmPrev: S.kmPrev || 0}, lastDay: S.lastDay || null, track: TRK.pts};
-  const name = `rotafacil-backup-${dayKey(Date.now())}.json`, json = JSON.stringify(data);
-  const file = new File([json], name, {type: 'application/json'});
-  try {
-    if (navigator.canShare?.({files: [file]})) await navigator.share({files: [file], title: 'Backup RotaFácil'});
-    else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
-    S.lastBackup = Date.now(); saveNow(); renderSettings(); toast('Backup feito ');
-  } catch (e) { if (e?.name !== 'AbortError') toast('Não consegui fazer o backup. Tente de novo.'); }
+function backupData() {
+  try { trackFlush(); } catch (e) {}
+  return JSON.stringify({app: 'rotafacil', v: 2, at: Date.now(), settings: S.settings, history: S.history, freq: S.freq, pins: S.pins,
+    today: {stops: S.stops, route: S.route ? {...S.route, geom: null} : null, kmPrev: S.kmPrev || 0}, lastDay: S.lastDay || null, track: TRK.pts});
+}
+function backupFile() { // .txt: todo celular aceita compartilhar; o conteúdo é o mesmo backup
+  return new File([backupData()], `rotafacil-backup-${dayKey(Date.now())}.txt`, {type: 'text/plain'});
+}
+function backupDone(how) { S.lastBackup = Date.now(); saveNow(); renderSettings(); toast(how, 4000); }
+function backupDownload(file = backupFile()) { // salva na pasta Downloads do celular
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  backupDone(`Backup salvo em Downloads: ${file.name}`);
+}
+async function backupOut() { // 1º compartilhar; se o celular recusar, salva em Downloads
+  const file = backupFile();
+  let erro = '';
+  if (navigator.share && navigator.canShare?.({files: [file]})) {
+    try { await navigator.share({files: [file], title: 'Backup RotaFácil'}); return backupDone('Backup enviado'); }
+    catch (e) { if (e?.name === 'AbortError') return; erro = e?.name || 'erro'; }
+  } else erro = 'compartilhar arquivo não disponível';
+  try { backupDownload(file); toast(`Não deu para compartilhar (${erro}). Salvei em Downloads: ${file.name}`, 6000); }
+  catch (e) { toast('Não consegui salvar. Use o botão Copiar.', 5000); }
+}
+async function backupCopy() { // último recurso: copia o texto do backup (cole no WhatsApp/e-mail para você mesmo)
+  const txt = backupData();
+  try { await navigator.clipboard.writeText(txt); backupDone(`Backup copiado (${Math.round(txt.length / 1024)} KB). Cole numa conversa sua no WhatsApp ou num e-mail.`); }
+  catch (e) {
+    $('#sheet').innerHTML = `<h3>Copiar backup</h3><p class="hint">Toque e segure no texto, escolha "Selecionar tudo" e "Copiar".</p><textarea rows="8" readonly style="font-size:11px">${esc(txt)}</textarea><button class="btn block" style="margin-top:8px" data-act="sheet-close">Fechar</button>`;
+    showSheet(); const ta = $('#sheet textarea'); ta.focus(); ta.select();
+  }
 }
 async function backupIn(file) {
   try {
@@ -2350,6 +2371,8 @@ document.addEventListener('click', async e => {
     case 'theme-set': S.settings.theme = t.dataset.theme; save(); applyTheme(); break;
     case 'prox-on': proxStart(); break;
     case 'backup-out': backupOut(); break;
+    case 'backup-save': try { backupDownload(); } catch (e) { toast('Não consegui salvar. Use o botão Copiar.'); } break;
+    case 'backup-copy': backupCopy(); break;
     case 'update-app': saveNow(); location.reload(); break;
     case 'backup-in': $('#backupFile').click(); break;
     case 'nav-start': closeSheet(); navStart(id); break;
