@@ -468,7 +468,7 @@ const pkTags = s => { const n = pkCount(s); return `<span class="tag" style="bac
    ========================================================= */
 const LS = 'rotafacil.v1', LSG = 'rotafacil.geo';
 const DEF = {vehicle: 'palio', kmPerL: 10, fuelPrice: 6.29, city: 'São Carlos, SP', start: null, startLabel: '', regions: 'auto',
-  roundTrip: false, useRoads: true, roadFactor: 1.35, avgSpeed: 25, minPerStop: 2, learnGps: true, theme: 'dark', proxVoice: true, proxDist: 40, payBase: 1.8, payBonus: 2, goalPct: 96};
+  roundTrip: false, useRoads: true, roadFactor: 1.35, avgSpeed: 25, minPerStop: 1.4, learnGps: true, theme: 'dark', proxVoice: true, proxDist: 40, payBase: 1.8, payBonus: 2, goalPct: 96};
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(LS));
@@ -507,7 +507,7 @@ try { // o estado do dia sumiu (dados corrompidos/limpos)? volta da cópia de se
 } catch (e) {}
 let saveT;
 function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 300); }
-const LSD = 'rotafacil.hoje'; // cópia de segurança da rota do dia
+const LSD = 'rotafacil.hoje'; // (S.lastTapAt guarda o último "Entregue" para saber se foi toque isolado) // cópia de segurança da rota do dia
 function snapToday() {
   try { if (S.stops.length) localStorage.setItem(LSD, JSON.stringify({at: Date.now(), stops: S.stops, route: S.route ? {...S.route, geom: null} : null, kmPrev: S.kmPrev || 0})); else localStorage.removeItem(LSD); } catch (e) {}
 }
@@ -1487,11 +1487,11 @@ function learnDay() { // tempo real por parada e quanto a ordem do app foi segui
   const out = {gpsN: S.stops.filter(s => s.gps && !s.demo).length};
   if (seq.length < 5) return out;
   const gaps = seq.slice(1).map((s, i) => (s.at - seq[i].at) / 60000);
-  const batch = gaps.filter(g => g < 0.15).length > gaps.length * 0.5; // marcou tudo de uma vez no fim: não serve para medir tempo
-  const work = gaps.filter(g => g >= 0.15 && g < 45);                   // tira pausas longas (almoço, abastecer)
-  out.mins = Math.round((seq.at(-1).at - seq[0].at) / 60000);
-  if (!batch && work.length >= 5) {
-    out.perStop = +(work.reduce((a, b) => a + b, 0) / work.length).toFixed(2);
+  const work = gaps.filter(g => g < 20); // tira pausas de 20 min ou mais (almoço, buscar mais pacotes, abastecer)
+  out.mins = Math.round(work.reduce((a, b) => a + b, 0));          // tempo trabalhando de verdade
+  out.lote = seq.filter(s => s.lote).length;
+  if (seq.length >= 10 && out.mins > 0) {                          // vale mesmo marcando em lote: tempo total ÷ casas
+    out.perStop = +(out.mins / (seq.length - 1)).toFixed(2);
     F.minPerStop = F.minPerStop ? +(F.minPerStop * 0.6 + out.perStop * 0.4).toFixed(2) : out.perStop;
   }
   const ord = seq.map(s => s.order).filter(x => x != null);
@@ -1504,9 +1504,10 @@ function learnFreq(stops) {
   stops.filter(s => s.status === 'done' && !s.demo).forEach(s => {
     const n = pkCount(s), h = F.h[s.key] ||= {raw: s.raw, n: 0, pk: 0};
     h.raw = s.raw; h.street = s.street; h.bairro = s.bairro || h.bairro || ''; h.n++; h.pk += n; h.last = now;
-    if (s.gps) { // posição medida pelo GPS na entrega: vira a posição da casa (média das entregas)
+    const real = s.gps && !s.lote ? s.gps : (s.near && s.near.d <= 35 ? s.near : null); // GPS do toque isolado, ou onde o carro passou mais perto
+    if (real) { // posição medida de verdade: vira a posição da casa (média das entregas)
       const k = h.src === 'gps' ? (h.gpsN || 1) : 0;
-      h.lat = +((k ? h.lat * k : 0) + s.gps.lat) / (k + 1); h.lng = +((k ? h.lng * k : 0) + s.gps.lng) / (k + 1);
+      h.lat = +((k ? h.lat * k : 0) + real.lat) / (k + 1); h.lng = +((k ? h.lng * k : 0) + real.lng) / (k + 1);
       h.lat = +h.lat.toFixed(6); h.lng = +h.lng.toFixed(6); h.gpsN = k + 1; h.src = 'gps';
     } else if (s.lat != null && s.geo !== 'approx' && h.src !== 'gps') { h.lat = +s.lat.toFixed(6); h.lng = +s.lng.toFixed(6); h.src = s.geo; }
     const rk = norm(spellStreet(s.street || '')); if (!rk) return;
@@ -1612,10 +1613,19 @@ function trackRec(p) { // guarda as ruas por onde você passou (para comparar co
   if (TRK.pts.length > 9000) TRK.pts.splice(0, TRK.pts.length - 9000);
   if (++TRK.dirty >= 10) trackFlush();
 }
+function nearRec(p) {
+  const c = p.coords; if (!(c.accuracy <= 25)) return;
+  const q = {lat: c.latitude, lng: c.longitude};
+  for (const s of S.stops) {
+    if (s.status !== 'pending' || s.lat == null) continue;
+    const d = mts(q, s); if (d > 120) continue;
+    if (!s.near || d < s.near.d) { s.near = {lat: +q.lat.toFixed(6), lng: +q.lng.toFixed(6), d: Math.round(d), at: Date.now()}; save(); }
+  }
+}
 function gpsSub(fn) {
   GPS.subs.add(fn);
   if (GPS.watch == null && navigator.geolocation) GPS.watch = navigator.geolocation.watchPosition(
-    p => { try { trackRec(p); } catch (e) {} GPS.subs.forEach(f => { try { f(p); } catch (e) { console.warn(e); } }); },
+    p => { try { trackRec(p); nearRec(p); } catch (e) {} GPS.subs.forEach(f => { try { f(p); } catch (e) { console.warn(e); } }); },
     err => GPS.subs.forEach(f => f.onErr?.(err)), {enableHighAccuracy: true, maximumAge: 1000, timeout: 20000});
 }
 function gpsUnsub(fn) { GPS.subs.delete(fn); if (!GPS.subs.size && GPS.watch != null) { navigator.geolocation.clearWatch(GPS.watch); GPS.watch = null; } }
@@ -1959,7 +1969,8 @@ function setStatus(id, status, reason) {
   if (status === 'fail') s.reason = reason || 'other'; else delete s.reason;
   if (status !== 'pending') delete s.later;
   saveNow(); map?.closePopup(); closeSheet(); renderAll();
-  if (status === 'done') { const n = pkCount(s); toast(n > 1 ? `${n} pacotes entregues` : 'Entregue'); navigator.vibrate?.(40); if (S.settings.learnGps !== false) captureGps(s); }
+  if (status === 'done') { const isolado = !S.lastTapAt || Date.now() - S.lastTapAt >= 20000; S.lastTapAt = Date.now(); if (!isolado) s.lote = true; } // marcou várias de uma vez: GPS não é da casa
+  if (status === 'done') { const n = pkCount(s); toast(n > 1 ? `${n} pacotes entregues` : 'Entregue'); navigator.vibrate?.(40); if (S.settings.learnGps !== false && !s.lote) captureGps(s); }
   if (status === 'fail') toast(`${REASONS[s.reason]}`);
   if (NV.on && NV.stop && NV.stop.id === id && status !== 'pending') navNext(); else if (NV.on) { navDraw(); navPanel(); }
 }
@@ -1968,7 +1979,7 @@ function captureGps(s) { // a posição do celular na hora da entrega ensina ond
   navigator.geolocation.getCurrentPosition(p => {
     const g = {lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy};
     if (!(g.acc <= 35) || !inSC(g)) return;                 // GPS impreciso: ignora
-    if (s.lat != null && mts(g, s) > 800) return;          // longe demais: marcou depois, em outro lugar
+    if (s.lat != null && mts(g, s) > 250) return;          // longe demais do endereço: marcou de outro lugar
     s.gps = {lat: +g.lat.toFixed(6), lng: +g.lng.toFixed(6), acc: Math.round(g.acc)}; save();
   }, () => {}, {enableHighAccuracy: true, timeout: 15000, maximumAge: 20000});
 }
@@ -2432,6 +2443,18 @@ $('#proxDist').addEventListener('change', e => { S.settings.proxDist = +e.target
     F.seqs = (F.seqs || []).filter(q => !q.keys.some(k => /teste/.test(k)));
     F.v2 = true; saveArchive();
   }
+  if (!F.v3) setTimeout(async () => { // uma vez: GPS aprendido a mais de 300 m do endereço volta para a estimativa
+    let n = 0;
+    for (const h of Object.values(F.h)) {
+      if (h.src !== 'gps' || h.lat == null) continue;
+      const a = splitAddr(h.raw), rua = matchStreet(a.street); if (!rua || a.number === 's/n') continue;
+      const est = await houseByNumber(rua, a.number);
+      if (est && mts(est, h) > 300) { h.lat = +est.lat.toFixed(6); h.lng = +est.lng.toFixed(6); h.src = 'est'; delete h.gpsN; n++; }
+    }
+    if (S.settings.minPerStop === 2) S.settings.minPerStop = DEF.minPerStop; // padrão antigo → calibrado
+    F.v3 = true; F.v3fixed = n; saveArchive(); saveNow();
+    if (n) toast(`Corrigi ${n} casa(s) com posição aprendida errada`, 4000);
+  }, 1500);
   for (const x of S.stops) { const nk = houseKey(x.raw); if (nk !== x.key) x.key = nk; if (/\(teste \d+\)/.test(x.raw)) x.demo = true; }
 })();
 renderAll();
