@@ -341,7 +341,7 @@ body.navon #toast{bottom:auto;top:42%}
   </div>
   <div class="card">
     <h2>Backup</h2>
-    <p class="hint" style="margin-top:0">Guarda uma cópia do histórico, ganhos, casas aprendidas e pinos (mande para o seu WhatsApp ou e-mail). Num celular novo, use "Restaurar".</p>
+    <p class="hint" style="margin-top:0">Guarda uma cópia do histórico, ganhos, casas aprendidas, pinos, a rota de hoje e o trajeto do GPS (mande para o seu WhatsApp ou e-mail). Num celular novo, use "Restaurar".</p>
     <div class="actions" style="margin-top:10px"><button class="btn" data-act="backup-out">Fazer backup</button><button class="btn" data-act="backup-in">Restaurar</button></div>
     <input type="file" id="backupFile" accept=".json,application/json" hidden>
     <p class="hint" id="backupInfo"></p>
@@ -518,7 +518,7 @@ function saveNow() { // true só se gravou
   toast('Memória do celular cheia: faça um backup e apague dias antigos'); return false;
 }
 // grava na hora quando o app vai para segundo plano (trocar para o Waze, apagar a tela, fechar)
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { saveNow(); try { trackFlush(); } catch (e) {} } });
 window.addEventListener('pagehide', () => saveNow());
 // app aberto em duas janelas (ícone + Chrome): a outra recarrega para não gravar por cima
 window.addEventListener('storage', e => { if (e.key === LS || e.key === LSA) { toast('Atualizado com a outra janela do app'); setTimeout(() => location.reload(), 400); } });
@@ -1535,7 +1535,9 @@ function applyTheme() {
 }
 mqLight.addEventListener?.('change', () => { if ((S.settings.theme || 'auto') === 'auto') applyTheme(); });
 async function backupOut() {
-  const data = {app: 'rotafacil', v: 1, at: Date.now(), settings: S.settings, history: S.history, freq: S.freq, pins: S.pins};
+  trackFlush();
+  const data = {app: 'rotafacil', v: 2, at: Date.now(), settings: S.settings, history: S.history, freq: S.freq, pins: S.pins,
+    today: {stops: S.stops, route: S.route ? {...S.route, geom: null} : null, kmPrev: S.kmPrev || 0}, lastDay: S.lastDay || null, track: TRK.pts};
   const name = `rotafacil-backup-${dayKey(Date.now())}.json`, json = JSON.stringify(data);
   const file = new File([json], name, {type: 'application/json'});
   try {
@@ -1576,10 +1578,23 @@ let map, layer, meMarker, pickFor = null, showHist = false;
    perto de uma casa (ou numa rua) que ainda tem pacote
    ========================================================= */
 const GPS = {watch: null, subs: new Set()};
+const LST = 'rotafacil.trilha';
+const TRK = {pts: [], day: null, dirty: 0};
+try { const t = JSON.parse(localStorage.getItem(LST)); if (t?.day === dayKey(Date.now())) { TRK.pts = t.pts || []; TRK.day = t.day; } } catch (e) {}
+function trackFlush() { if (!TRK.dirty) return; try { localStorage.setItem(LST, JSON.stringify({day: TRK.day, pts: TRK.pts})); TRK.dirty = 0; } catch (e) {} }
+function trackRec(p) { // guarda as ruas por onde você passou (para comparar com a rota e calibrar)
+  const c = p.coords; if (!(c.accuracy <= 30)) return;
+  const day = dayKey(Date.now()); if (TRK.day !== day) { TRK.day = day; TRK.pts = []; }
+  const q = {lat: +c.latitude.toFixed(6), lng: +c.longitude.toFixed(6)}, last = TRK.pts[TRK.pts.length - 1], t = Math.round(Date.now() / 1000);
+  if (last && mts(last, q) < 25 && t - last.t < 60) return;
+  TRK.pts.push({...q, t, v: c.speed != null ? +c.speed.toFixed(1) : null});
+  if (TRK.pts.length > 9000) TRK.pts.splice(0, TRK.pts.length - 9000);
+  if (++TRK.dirty >= 10) trackFlush();
+}
 function gpsSub(fn) {
   GPS.subs.add(fn);
   if (GPS.watch == null && navigator.geolocation) GPS.watch = navigator.geolocation.watchPosition(
-    p => GPS.subs.forEach(f => { try { f(p); } catch (e) { console.warn(e); } }),
+    p => { try { trackRec(p); } catch (e) {} GPS.subs.forEach(f => { try { f(p); } catch (e) { console.warn(e); } }); },
     err => GPS.subs.forEach(f => f.onErr?.(err)), {enableHighAccuracy: true, maximumAge: 1000, timeout: 20000});
 }
 function gpsUnsub(fn) { GPS.subs.delete(fn); if (!GPS.subs.size && GPS.watch != null) { navigator.geolocation.clearWatch(GPS.watch); GPS.watch = null; } }
