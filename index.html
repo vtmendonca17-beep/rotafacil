@@ -474,6 +474,7 @@ const pkTags = s => { const n = pkCount(s); return `<span class="tag" style="bac
    Estado (salvo no próprio celular)
    ========================================================= */
 const LS = 'rotafacil.v1', LSG = 'rotafacil.geo';
+const BASE = {lat: -21.99622, lng: -47.9262, label: 'Base · R. Elias Landgraf, 127'}; // de onde a rota sai todo dia
 const DEF = {vehicle: 'palio', kmPerL: 10, fuelPrice: 6.29, city: 'São Carlos, SP', start: null, startLabel: '', regions: 'auto',
   roundTrip: false, useRoads: true, roadFactor: 1.35, avgSpeed: 25, minPerStop: 2, learnGps: true, theme: 'dark', proxVoice: true, proxDist: 40, payBase: 1.8, payBonus: 2, goalPct: 96};
 function load() {
@@ -573,6 +574,9 @@ async function pdfText(file) { // → linhas de texto, na ordem da página (colu
     }
   }
   lines.recs = recs;
+  const head = lines.slice(0, 6).join(' ');
+  const dm = head.match(/(20\d\d)-(\d\d)-(\d\d)/), km = head.match(/dist[aâ]ncia\s+total:?\s*([\d.,]+)\s*km/i), hm = lines.join(' ').match(/\b([01]\d|2[0-3]):([0-5]\d)\b(?!:)/); // 1º horário de entrega (o do cabeçalho tem segundos)
+  lines.info = {data: dm ? new Date(+dm[1], dm[2] - 1, +dm[3], hm ? +hm[1] : 8, hm ? +hm[2] : 0).getTime() : null, km: km ? num(km[1]) : null};
   return lines;
 }
 function pdfRecords(items) { // lista numerada: 1, 2, 3… na margem esquerda; o endereço ao lado pode quebrar em várias linhas (até no meio da palavra)
@@ -685,7 +689,7 @@ async function pdfIn(file) {
   try { lines = await pdfText(file); }
   catch (e) { return toast(/password/i.test(e?.name + e?.message) ? 'Esse PDF tem senha: não dá para ler' : 'Não consegui abrir esse PDF', 4000); }
   if (!lines.join('').trim()) return toast('Esse PDF é só imagem (foto/escaneado): não tem texto para ler', 5000);
-  const r = parseRouteText(lines); pdfLido = r;
+  const r = parseRouteText(lines); r.info = lines.info || {}; pdfLido = r;
   if (!r.casas.length) return toast('Não achei endereços nesse PDF. Me mande ele para eu ensinar o app a ler esse modelo.', 5000);
   const ja = new Set(S.stops.map(s => s.key)), multi = r.casas.filter(c => c.pk > 1).sort((a, b) => b.pk - a.pk), repet = r.casas.filter(c => ja.has(c.key)).length;
   const fora = r.casas.filter(c => !c.known).length;
@@ -696,8 +700,35 @@ async function pdfIn(file) {
     ${multi.length ? `<div style="margin-top:8px;max-height:30vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 10px">${multi.map(c => `<div class="row" style="padding:5px 0;border-bottom:1px solid var(--line)"><span style="min-width:0">${esc(c.raw)}</span><b style="color:var(--pktx);flex:0 0 auto">${c.pk} pct</b></div>`).join('')}</div>` : ''}
     <details style="margin-top:8px"><summary>Ver todas as casas</summary><div style="max-height:30vh;overflow:auto;font-size:13px">${r.casas.map(c => `<div>${esc(c.raw)} · ${c.pk} pct${c.known ? '' : ' <i>(fora do mapa)</i>'}</div>`).join('')}</div></details>
     <button class="btn primary block" style="margin-top:12px;min-height:52px" data-act="pdf-ok">Importar e montar a rota</button>
+    <button class="btn block" style="margin-top:8px" data-act="pdf-feito">Já fiz essa rota: lançar no histórico${r.info?.data ? ` (${new Date(r.info.data).toLocaleDateString('pt-BR')})` : ''}</button>
     <button class="btn block" style="margin-top:8px" data-act="sheet-close">Cancelar</button>`;
   showSheet();
+}
+function pdfFeito() { // rota feita em outro app: entra nos ganhos do dia e ensina as casas/ruas, sem mexer nas paradas de hoje
+  const r = pdfLido; if (!r) return;
+  const hoje = new Date(), d0 = r.info?.data ? new Date(r.info.data) : hoje;
+  const ds = prompt('Data da rota (dia/mês/ano):', d0.toLocaleDateString('pt-BR')); if (ds == null) return;
+  const m = ds.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/); if (!m) return toast('Data inválida');
+  const y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : hoje.getFullYear();
+  const at = new Date(y, m[2] - 1, +m[1], d0.getHours() || 8, d0.getMinutes()).getTime();
+  if (at > Date.now() + 864e5) return toast('Essa data ainda não chegou');
+  const ent = prompt(`Quantos pacotes você entregou? (a lista tem ${r.pacotes})`, String(r.pacotes)); if (ent == null) return;
+  const pkDone = Math.max(0, Math.min(r.pacotes, Math.round(num(ent)))); if (!(pkDone >= 0)) return toast('Número inválido');
+  const kms = prompt('Quantos km rodou? (o PDF diz' + (r.info?.km ? ` ${fmt(r.info.km, 1)} km` : ' nada') + ')', r.info?.km ? fmt(r.info.km, 1) : ''); if (kms == null) return;
+  const km = Math.max(0, num(kms) || 0);
+  const dk = dayKey(at), igual = S.history.find(h => dayKey(h.at) === dk && h.src === 'pdf' && h.pk === r.pacotes);
+  if (igual && !confirm('Essa rota já foi lançada nesse dia. Lançar de novo?')) return;
+  const st = S.settings, f = fuel(km);
+  const undo = {history: S.history.slice(), freq: JSON.stringify(S.freq || {h: {}, r: {}})};
+  S.history.push({id: uid(), at, stops: r.casas.length, pk: r.pacotes, pkDone, pkFail: r.pacotes - pkDone, why: r.pacotes - pkDone ? {other: r.pacotes - pkDone} : {}, km, src: 'pdf', kmPlan: km,
+    liters: f.L, cost: f.R, pay: {payBase: +st.payBase, payBonus: +st.payBonus, goalPct: +st.goalPct}});
+  S.history.sort((a, b) => a.at - b.at);
+  // casas e ruas entram no histórico de "mais entregues" (posição só se já era conhecida; o GPS ensina na próxima entrega)
+  learnFreq(r.casas.map(c => ({status: 'done', key: c.key, raw: c.raw, street: splitAddr(c.raw).street, pk: {pct: c.pk}, lat: null})));
+  if (!saveArchive()) { S.history = undo.history; S.freq = JSON.parse(undo.freq); return alert('Memória do celular cheia: não consegui lançar a rota.'); }
+  pdfLido = null; closeSheet(); saveNow(); renderAll(); showTab('cost');
+  const pd = payFor(r.pacotes, pkDone, st);
+  toast(`Lançado: ${pkDone} de ${r.pacotes} pct em ${new Date(at).toLocaleDateString('pt-BR')} · ${brl(pd.value)}`, 5000);
 }
 async function pdfImport() {
   const r = pdfLido; if (!r) return; pdfLido = null; closeSheet();
@@ -1504,7 +1535,7 @@ function renderStart() {
   const st = S.settings.start;
   $('#startCard').innerHTML = `<h2>Ponto de partida</h2>
     <div class="sub" style="color:var(--mut);font-size:13px;margin-bottom:8px">${st ? esc(S.settings.startLabel || `${st.lat.toFixed(5)}, ${st.lng.toFixed(5)}`) : 'Não definido — a rota começa onde você estiver ao otimizar.'}</div>
-    <div class="actions"><button class="btn small" data-act="start-gps">Minha localização</button><button class="btn small" data-act="start-addr">Endereço</button><button class="btn small" data-act="start-map">No mapa</button></div>`;
+    <div class="actions"><button class="btn small" data-act="start-base">Base</button><button class="btn small" data-act="start-gps">Minha localização</button><button class="btn small" data-act="start-addr">Endereço</button><button class="btn small" data-act="start-map">No mapa</button></div>`;
 }
 function renderPlatChips() {
   $('#qty').textContent = curQty;
@@ -2084,6 +2115,7 @@ function finishDay() {
   S.history.at(-1).id ||= uid();
   S.lastDay = {at: Date.now(), hid: S.history.at(-1).id, stops: S.stops, route: S.route ? {...S.route, geom: null} : null, kmPrev: S.kmPrev || 0};
   S.stops = []; S.route = null; S.kmPrev = 0;
+  S.settings.start = {lat: BASE.lat, lng: BASE.lng}; S.settings.startLabel = BASE.label; // amanhã a rota sai da base de novo
   saveNow(); renderAll(); toast('Dia fechado e salvo ');
 }
 
@@ -2664,6 +2696,7 @@ document.addEventListener('click', async e => {
       break;
     }
     case 'start-map': startPick('__start', 'ponto de partida'); break;
+    case 'start-base': S.settings.start = {lat: BASE.lat, lng: BASE.lng}; S.settings.startLabel = BASE.label; save(); renderAll(); toast('Partida: base'); break;
     case 'map-fit': renderMap(true); break;
     case 'map-hist': showHist = !showHist; t.classList.toggle('primary', showHist); renderMap(true); if (showHist && !Object.keys(S.freq?.h || {}).length) toast('O histórico aparece depois do primeiro dia fechado'); break;
     case 'map-me': try { const p = await getPos(); map.setView([p.lat, p.lng], 16); L.circleMarker([p.lat, p.lng], {radius: 8, color: '#fff', fillColor: '#3b82f6', fillOpacity: 1}).addTo(layer); } catch (err) { toast('GPS indisponível'); } break;
@@ -2680,6 +2713,7 @@ document.addEventListener('click', async e => {
     case 'backup-in': $('#backupFile').click(); break;
     case 'pdf-in': $('#pdfFile').click(); break;
     case 'pdf-ok': pdfImport(); break;
+    case 'pdf-feito': pdfFeito(); break;
     case 'nav-start': closeSheet(); navStart(id); break;
     case 'nav-stop': navStop(); break;
     case 'nav-ctm': navCtm(); break;
@@ -2751,6 +2785,7 @@ $('#proxDist').addEventListener('change', e => { S.settings.proxDist = +e.target
     F.v3 = true; F.v3fixed = n; saveArchive(); saveNow();
     if (n) toast(`Corrigi ${n} casa(s) com posição aprendida errada`, 4000);
   }, 1500);
+  if (!F.v5) { if (!S.stops.some(x => x.status !== 'pending')) { S.settings.start = {lat: BASE.lat, lng: BASE.lng}; S.settings.startLabel = BASE.label; } F.v5 = true; saveNow(); } // a base vira o ponto de partida
   if (!F.v4) { if (S.settings.minPerStop === 1.4) S.settings.minPerStop = 2; F.v4 = true; saveNow(); } // desfaz o ajuste de tempo feito com dados de lote
   for (const x of S.stops) { const nk = houseKey(x.raw); if (nk !== x.key) x.key = nk; if (/\(teste \d+\)/.test(x.raw)) x.demo = true; }
 })();
