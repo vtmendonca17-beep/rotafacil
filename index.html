@@ -557,10 +557,11 @@ function parseLine(line) {
 let pdfLib = null;
 async function pdfText(file) { // → linhas de texto, na ordem da página (colunas separadas por " ; ")
   if (!pdfLib) { pdfLib = await import('./vendor/pdf.min.mjs'); pdfLib.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.mjs'; }
-  const doc = await pdfLib.getDocument({data: new Uint8Array(await file.arrayBuffer())}).promise, lines = [];
+  const doc = await pdfLib.getDocument({data: new Uint8Array(await file.arrayBuffer())}).promise, lines = [], recs = [];
   for (let pg = 1; pg <= doc.numPages; pg++) {
     const page = await doc.getPage(pg), tc = await page.getTextContent();
     const items = tc.items.filter(i => i.str && i.str.trim()).map(i => ({s: i.str, x: i.transform[4], y: i.transform[5], w: i.width || 0, h: Math.abs(i.transform[3]) || 8}));
+    recs.push(...pdfRecords(items));
     items.sort((a, b) => b.y - a.y || a.x - b.x);
     const rows = [];
     for (const it of items) { const r = rows.find(r => Math.abs(r.y - it.y) <= Math.max(2, it.h * 0.35)); r ? r.items.push(it) : rows.push({y: it.y, items: [it]}); }
@@ -571,7 +572,26 @@ async function pdfText(file) { // → linhas de texto, na ordem da página (colu
       lines.push(t.replace(/\s+/g, ' ').trim());
     }
   }
+  lines.recs = recs;
   return lines;
+}
+function pdfRecords(items) { // lista numerada: 1, 2, 3… na margem esquerda; o endereço ao lado pode quebrar em várias linhas (até no meio da palavra)
+  if (!items.length) return [];
+  const minX = Math.min(...items.map(i => i.x));
+  const nums = items.filter(i => i.x <= minX + 25 && /^\d{1,3}$/.test(i.s.trim())).sort((a, b) => b.y - a.y);
+  if (nums.length < 3) return [];
+  let seq = 0; for (let k = 1; k < nums.length; k++) if (+nums[k].s === +nums[k - 1].s + 1) seq++;
+  if (seq < (nums.length - 1) * 0.8) return []; // não é uma sequência: é uma tabela qualquer
+  const gaps = nums.slice(1).map((n, k) => nums[k].y - n.y).sort((a, b) => a - b), g = gaps[gaps.length >> 1] || 30, up = Math.min(12, g * 0.45);
+  return nums.map((n, k) => {
+    const top = n.y + up, bot = k + 1 < nums.length ? nums[k + 1].y + up : -1e9;
+    const its = items.filter(i => i !== n && i.y <= top && i.y > bot && i.x > n.x + n.w).sort((a, b) => b.y - a.y || a.x - b.x);
+    const rows = []; for (const i of its) { const r = rows.find(r => Math.abs(r.y - i.y) <= 2); r ? r.items.push(i) : rows.push({y: i.y, items: [i]}); }
+    rows.forEach(r => { r.items.sort((a, b) => a.x - b.x); let t = '', end = null; for (const i of r.items) { if (end != null && i.x - end > i.h * 0.15) t += i.x - end > i.h * 1.5 ? ' ; ' : ' '; t += i.s; end = i.x + i.w; } r.t = t; r.end = end; });
+    const maxEnd = Math.max(...rows.map(r => r.end), 0); let t = '';
+    rows.forEach((r, j) => { t += j ? (rows[j - 1].end >= maxEnd * 0.85 && /\w$/.test(t) ? '' : ' ') : ''; t += r.t; }); // linha cheia que quebrou no meio da palavra: emenda sem espaço
+    return {n: +n.s, t: t.replace(/\s+/g, ' ').trim()};
+  });
 }
 const PDF_TIPO = /^(rua|r|avenida|av|alameda|al|travessa|trav|tv|estrada|estr|est|rodovia|rod|praça|praca|pç|pc|largo|lg|viela|via|servidão|servidao|passagem|acesso|marginal)\.?$/i;
 const PDF_TRACK = /\b(BR\d{9,}[A-Z]{0,2}|SPX[A-Z]{0,4}\d{6,}|[A-Z]{2}\d{9}[A-Z]{2}|MLB?\d{8,}|\d{12,})\b/;
@@ -584,6 +604,7 @@ function pdfFindAddr(text) { // rua + número numa linha do PDF (a rua precisa e
     const m = w[j].match(/^(?:n[º°o]\.?)?(\d{1,5})[a-z]?[,.;:]?$/i); if (!m || +m[1] === 0) continue;
     let k = j - 1; while (k >= 0 && /^(,|n[º°o]?\.?|numero|número|nº)$/i.test(w[k])) k--;
     if (k < 0) continue;
+    let looseJ = null;
     for (let i = Math.max(0, k - 8); i <= k; i++) {
       const words = w.slice(i, k + 1).map(x => x.replace(/[,;:]+$/, '')).filter(Boolean);
       if (!words.length || words.some(x => x === ',' || x === 'CEP')) continue;
@@ -593,17 +614,51 @@ function pdfFindAddr(text) { // rua + número numa linha do PDF (a rua precisa e
       if (!PDF_MS.has(cand)) PDF_MS.set(cand, matchStreet(cand)); // o mesmo trecho aparece em várias linhas: procura uma vez só
       const rua = PDF_MS.get(cand);
       if (rua) return {street: rua, number: m[1], known: true};
-      if (tipo && words.length >= 2 && !loose) loose = {street: cand, number: m[1], known: false};
+      if (tipo && words.length >= 2) looseJ = {street: cand, number: m[1], known: false}; // fica com o último "Rua" antes do número
+    }
+    if (looseJ && !loose) loose = looseJ;
+  }
+  if (loose) return loose; // começa com Rua/Av, mas não está no mapa embutido: a busca pela internet tenta achar
+  const nb = text.match(/(?:^|[\s,;])(\d{1,5})\s*,\s*((?:rua|r\.|av\.?|avenida|alameda|travessa|estrada|rodovia|praça)\s+[^,;\d]+)/i);
+  if (nb) { const ws = nb[2].trim().split(/\s+/); for (let n = Math.min(ws.length, 8); n >= 2; n--) { const rua = matchStreet(ws.slice(0, n).join(' ')); if (rua) return {street: rua, number: nb[1], known: true}; } }
+  return null;
+}
+function pdfCross(text, extra) { // "Cidade shibata 432": rua sem "Rua" na frente que aparece em outra parada do PDF ou no seu histórico
+  const w = text.replace(/\s*;\s*/g, ' , ').split(/\s+/).filter(Boolean);
+  for (let j = 1; j < w.length; j++) {
+    const m = w[j].match(/^(\d{1,5})[,.;:]?$/); if (!m || +m[1] === 0) continue;
+    for (let i = Math.max(0, j - 6); i < j; i++) {
+      const cand = w.slice(i, j).join(' ').replace(/[,;:]+$/, ''), core = skey(cand).core;
+      if (core && extra.has(core)) return {street: extra.get(core), number: m[1], known: !!matchStreet(extra.get(core))};
     }
   }
-  return loose; // começa com Rua/Av, mas não está no mapa embutido: a busca pela internet tenta achar
+  return null;
 }
+function parseRecords(recs) { // uma parada por número da lista; a ordem é a do PDF
+  const casas = new Map(), sem = [], ordem = []; let pacotes = 0;
+  const found = recs.map(r => ({r, a: /\bdestino\b/i.test(r.t) && !/\d{1,5}/.test(r.t) ? null : pdfFindAddr(r.t)}));
+  const extra = new Map(); // ruas vistas neste PDF + ruas que você já entregou
+  for (const f of found) if (f.a) extra.set(skey(f.a.street).core, f.a.street);
+  for (const r of Object.values(S.freq?.r || {})) if (r.name) { const c = skey(r.name).core; if (c && !extra.has(c)) extra.set(c, r.name); }
+  const seen = new Set();
+  for (const f of found) {
+    const tr = f.r.t.match(PDF_TRACK)?.[1]; if (tr) { if (seen.has(tr)) continue; seen.add(tr); } // mesmo pacote listado duas vezes
+    const a = f.a || pdfCross(f.r.t, extra);
+    if (!a) { sem.push(f.r.n + ': ' + f.r.t.slice(0, 60)); continue; }
+    const raw = `${a.street}, ${a.number}`, key = houseKey(raw), q = pdfQty(f.r.t), cep = pdfCep(f.r.t);
+    const c = casas.get(key) || {raw, key, pk: 0, known: a.known, linhas: 0, nums: [], cep};
+    c.pk += q; c.linhas++; c.nums.push(f.r.n); casas.set(key, c); pacotes += q; ordem.push(key);
+  }
+  return {casas: [...casas.values()], pacotes, ignoradas: sem.length, sem, ordem, numerada: true};
+}
+const pdfCep = t => { const m = [...String(t).matchAll(/\b(\d{5})-?(\d{3})\b/g)].pop(); return m && /^1[3-9]/.test(m[1]) ? m[1] + m[2] : null; }; // CEP de São Paulo interior
 function pdfQty(text) { // "2 volumes", "Qtd: 3" (mas "Vol 1/2" é um pacote por linha)
   const m = text.match(/(?:qtd|quant(?:idade)?|(?:volumes|pacotes|itens)\s*[:=])\.?\s*[:=]?\s*(\d{1,2})(?!\s*\/)\b/i) || text.match(/(?<![\/\d])(\d{1,2})\s*(?:volumes|pacotes|pcts|itens)\b/i);
   return m ? Math.max(1, Math.min(20, +m[1])) : 1;
 }
-function parseRouteText(lines) { // → {casas: [{raw, pk, known, linhas}], pacotes, ignoradas}
+function parseRouteText(lines) { // → {casas: [{raw, pk, known, linhas}], pacotes, ignoradas, ordem}
   PDF_MS.clear();
+  if (lines.recs?.length >= 3) return parseRecords(lines.recs);
   const casas = new Map(), seen = new Set(); let pacotes = 0, ignoradas = 0, ctx = null; // ctx: código/quantidade do cabeçalho do bloco (linha acima do endereço)
   for (let i = 0; i < lines.length; i++) {
     let t = lines[i], a = pdfFindAddr(t);
@@ -618,7 +673,7 @@ function parseRouteText(lines) { // → {casas: [{raw, pk, known, linhas}], paco
     if (ctx && i - ctx.i > 5) ctx = null;
     const tr = t.match(PDF_TRACK)?.[1] || ctx?.tr; if (tr) { if (seen.has(tr)) { ctx = null; continue; } seen.add(tr); } // mesmo pacote listado duas vezes
     const raw = `${a.street}, ${a.number}`, key = houseKey(raw), q0 = pdfQty(t), q = q0 > 1 ? q0 : (ctx?.q || 1); ctx = null;
-    const c = casas.get(key) || {raw, key, pk: 0, known: a.known, linhas: 0};
+    const c = casas.get(key) || {raw, key, pk: 0, known: a.known, linhas: 0, cep: pdfCep(t) || pdfCep(lines[i + 1] || '')};
     c.pk += q; c.linhas++; casas.set(key, c); pacotes += q;
   }
   return {casas: [...casas.values()], pacotes, ignoradas};
@@ -636,7 +691,8 @@ async function pdfIn(file) {
   const fora = r.casas.filter(c => !c.known).length;
   $('#sheet').innerHTML = `<h3>Rota do PDF</h3>
     <p style="margin:4px 0 0;font-size:17px"><b>${r.pacotes} pacotes</b> em <b>${r.casas.length} casas</b></p>
-    <p class="hint" style="margin:4px 0 0">${multi.length ? `<b style="color:var(--pktx)">${multi.length} casa(s) com mais de um pacote</b>` : 'Nenhuma casa com mais de um pacote'}${repet ? ` · ${repet} já estão nas suas paradas (os pacotes somam)` : ''}${fora ? ` · ${fora} rua(s) fora do mapa embutido (busca pela internet)` : ''}${r.ignoradas ? ` · ${r.ignoradas} linha(s) sem endereço ignoradas` : ''}</p>
+    <p class="hint" style="margin:4px 0 0">${multi.length ? `<b style="color:var(--pktx)">${multi.length} casa(s) com mais de um pacote</b>` : 'Nenhuma casa com mais de um pacote'}${repet ? ` · ${repet} já estão nas suas paradas (os pacotes somam)` : ''}${fora ? ` · ${fora} rua(s) fora do mapa embutido (busca pela internet)` : ''}${r.ignoradas && !r.sem ? ` · ${r.ignoradas} linha(s) sem endereço ignoradas` : ''}</p>
+    ${r.sem?.length ? `<p class="hint" style="margin:6px 0 0;color:var(--bad)">Não entendi ${r.sem.length} parada(s) da lista — confira e digite à mão:<br>${r.sem.map(esc).join('<br>')}</p>` : ''}
     ${multi.length ? `<div style="margin-top:8px;max-height:30vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 10px">${multi.map(c => `<div class="row" style="padding:5px 0;border-bottom:1px solid var(--line)"><span style="min-width:0">${esc(c.raw)}</span><b style="color:var(--pktx);flex:0 0 auto">${c.pk} pct</b></div>`).join('')}</div>` : ''}
     <details style="margin-top:8px"><summary>Ver todas as casas</summary><div style="max-height:30vh;overflow:auto;font-size:13px">${r.casas.map(c => `<div>${esc(c.raw)} · ${c.pk} pct${c.known ? '' : ' <i>(fora do mapa)</i>'}</div>`).join('')}</div></details>
     <button class="btn primary block" style="margin-top:12px;min-height:52px" data-act="pdf-ok">Importar e montar a rota</button>
@@ -646,7 +702,10 @@ async function pdfIn(file) {
 async function pdfImport() {
   const r = pdfLido; if (!r) return; pdfLido = null; closeSheet();
   let nn = 0, mm = 0;
-  for (const c of r.casas) { const x = addAddress(c.raw, c.pk, curPlat); x === 'merged' ? mm++ : x && nn++; }
+  for (const c of r.casas) {
+    const x = addAddress(c.raw, c.pk, curPlat); x === 'merged' ? mm++ : x && nn++;
+    if (c.cep) { const st = S.stops.find(z => z.key === c.key); if (st && !st.cep) st.cep = c.cep; } // CEP ajuda quando a rua é nova e não está no mapa
+  }
   saveNow(); renderAll(); showTab('stops');
   toast(`${nn} casas novas${mm ? `, ${mm} somadas em casas que já estavam` : ''}. Localizando e otimizando…`, 3500);
   await optimize();
@@ -781,9 +840,13 @@ function matchStreet0(text) {
   const cands = (R.byCore.get(q.core) || []).map(r => ({r, pen: 0}));
   for (const r of R) { // grafias parecidas (Inácio/Ignácio): todas as palavras dos dois lados precisam bater
     const rt = r.toks ||= r.core.split(' '); if (rt.length !== qt.length || r.core === q.core) continue;
-    const used = new Set(); let ok = true;
-    for (const a of qt) { const k = rt.findIndex((b, i) => !used.has(i) && (a === b || (a.length >= 5 && lev(a, b) <= 1) || (a.length >= 8 && lev(a, b) <= 2))); if (k < 0) { ok = false; break; } used.add(k); }
-    if (ok) cands.push({r, pen: 1500});
+    const used = new Set(); let ok = true, solta = 0;
+    for (const a of qt) {
+      let k = rt.findIndex((b, i) => !used.has(i) && (a === b || (a.length >= 5 && lev(a, b) <= 1) || (a.length >= 8 && lev(a, b) <= 2)));
+      if (k < 0 && qt.length >= 2 && a.length >= 6 && !solta) { k = rt.findIndex((b, i) => !used.has(i) && b.length >= 6 && lev(a, b) <= 2); if (k >= 0) solta = 1; } // uma palavra com 2 letras trocadas
+      if (k < 0) { ok = false; break; } used.add(k);
+    }
+    if (ok) cands.push({r, pen: 1500 + solta * 1500});
   }
   if (!cands.length) return null;
   // escolhe pela distância da cidade (tipo diferente do digitado pesa 3 km); rua no centro vence a homônima de Ibaté
@@ -1026,7 +1089,7 @@ async function geocodeStop(s) {
   const reEst = known?.src === 'est' && learnedCal().has(nkey(known.street || matchStreet(splitAddr(s.raw).street) || ''));
   if (known?.lat != null && !reEst) { s.lat = known.lat; s.lng = known.lng; s.geo = known.src === 'gps' ? 'gps' : 'ok'; if (known.street) s.street = known.street; if (known.bairro) s.bairro = known.bairro; return true; }
   let netErr = 0;
-  const cep = s.raw.match(/\b(\d{5})-?(\d{3})\b/);
+  const cep = s.raw.match(/\b(\d{5})-?(\d{3})\b/) || (s.cep && !matchStreet(streetText(s.raw)) ? [s.cep, s.cep.slice(0, 5), s.cep.slice(5)] : null);
   let viaStreet = null;
   if (cep) {
     try {
@@ -1040,7 +1103,7 @@ async function geocodeStop(s) {
     } catch (e) { netErr++; }
   }
   // 1º: mapa embutido (instantâneo, funciona sem sinal)
-  const local = matchStreet(viaStreet || streetText(s.raw));
+  const local = (viaStreet && matchStreet(viaStreet)) || matchStreet(streetText(s.raw));
   if (local) {
     const chains = localChains(local);
     const h = num !== 's/n' ? await houseByNumber(local, num) : null;
@@ -1061,6 +1124,8 @@ async function geocodeStop(s) {
     let r = null;
     try { r = await nominatim(queries[i]); } catch (e) { netErr++; }
     if (!r) { try { r = await photon(queries[i]); } catch (e) { netErr++; } }
+    const want = viaStreet || splitAddr(s.raw).street;
+    if (r && r.road && want && !sameStreet(r.road, want)) r = null; // achou outra rua parecida: melhor não pôr o pino lá
     if (r) {
       delete s.netErr;
       s.lat = r.lat; s.lng = r.lng; s.geo = (i === 0 && r.road && (r.hasNum || num === 's/n')) ? 'ok' : 'approx'; // só bairro/cidade = aproximado
@@ -1072,8 +1137,23 @@ async function geocodeStop(s) {
       return true;
     }
   }
+  if (nearCep(s)) return true; // rua nova, fora do mapa: fica junto das casas do mesmo CEP
   if (netErr) { s.geo = 'pending'; s.netErr = true; return false; } // foi o sinal, não o endereço: tenta de novo depois
   s.geo = 'fail'; delete s.netErr; return false;
+}
+function sameStreet(a, b) { // "Rua Geuaert Carli de Campos" ≈ "Rua Gevart Carli de Campos"; "Cidade Shibata" ≠ "Cidade de Milão"
+  const A = skey(a).core.split(' ').filter(Boolean), B = skey(b).core.split(' ').filter(Boolean);
+  if (!A.length || !B.length || Math.abs(A.length - B.length) > 1) return false;
+  const [x, y] = A.length <= B.length ? [A, B] : [B, A];
+  return x.every(t => y.some(u => t === u || (t.length >= 5 && lev(t, u) <= 2)));
+}
+function nearCep(s) { // posição aproximada: média das casas já localizadas com o mesmo CEP (ou CEP vizinho)
+  if (!s.cep) return false;
+  for (const n of [8, 7, 6]) {
+    const viz = S.stops.filter(x => x !== s && x.cep && x.lat != null && x.geo !== 'approx' && x.cep.slice(0, n) === s.cep.slice(0, n));
+    if (viz.length) { s.lat = viz.reduce((a, x) => a + x.lat, 0) / viz.length; s.lng = viz.reduce((a, x) => a + x.lng, 0) / viz.length; s.geo = 'approx'; s.byCep = n; delete s.netErr; return true; }
+  }
+  return false;
 }
 let geocoding = false, geocodeP = null;
 function geocodeAll() { // se já estiver localizando, devolve a mesma tarefa (ninguém otimiza pela metade)
@@ -1092,6 +1172,7 @@ function geocodeAll() { // se já estiver localizando, devolve a mesma tarefa (n
         if (await geocodeStop(todo[i])) ok++;
         if (Date.now() - lastPaint > 250) { save(); renderStops(); lastPaint = Date.now(); }
       }
+      for (const s of todo) if ((s.geo === 'fail' || s.geo === 'pending') && nearCep(s)) ok++; // rua nova: junto das vizinhas do mesmo CEP
     } finally { box.style.display = 'none'; geocoding = false; save(); }
     const net = todo.filter(s => s.netErr).length, fail = todo.filter(s => s.geo === 'fail').length;
     toast(net ? `Sem sinal: ${net} endereço(s) ficaram para depois — o app tenta de novo quando a internet voltar`
