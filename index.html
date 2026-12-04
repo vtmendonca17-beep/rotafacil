@@ -238,6 +238,8 @@ body.navon #toast{bottom:auto;top:42%}
     </div>
     <div style="height:10px"></div>
     <button class="btn primary block" data-act="add">Adicionar parada</button>
+    <button class="btn block" style="margin-top:8px" data-act="pdf-in">Importar rota em PDF</button>
+    <input type="file" id="pdfFile" accept="application/pdf,.pdf" hidden>
     <details>
       <summary>Colar vários endereços de uma vez</summary>
       <textarea id="bulk" rows="7" placeholder="Um endereço por linha. Exemplos:&#10;Rua das Flores, 120 - Centro&#10;Av. Brasil, 455 apto 12 | 2&#10;2x Rua Sete de Setembro, 88&#10;01310-100, 1500"></textarea>
@@ -549,6 +551,106 @@ function parseLine(line) {
   else if ((m = s.match(/[\s,;-]+(\d{1,2})\s*(x|pct|pcts|pacotes?|vol|volumes?)\s*$/i))) { qty = +m[1]; s = s.slice(0, m.index); }
   return {address: s.trim(), qty: Math.max(1, qty), platform};
 }
+/* ---------------- Importar rota em PDF ----------------
+   O PDF da rota (lista de entregas) vira texto aqui mesmo no celular; cada linha com rua + número vira um pacote.
+   Pacotes do mesmo endereço somam na mesma casa. */
+let pdfLib = null;
+async function pdfText(file) { // → linhas de texto, na ordem da página (colunas separadas por " ; ")
+  if (!pdfLib) { pdfLib = await import('./vendor/pdf.min.mjs'); pdfLib.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.mjs'; }
+  const doc = await pdfLib.getDocument({data: new Uint8Array(await file.arrayBuffer())}).promise, lines = [];
+  for (let pg = 1; pg <= doc.numPages; pg++) {
+    const page = await doc.getPage(pg), tc = await page.getTextContent();
+    const items = tc.items.filter(i => i.str && i.str.trim()).map(i => ({s: i.str, x: i.transform[4], y: i.transform[5], w: i.width || 0, h: Math.abs(i.transform[3]) || 8}));
+    items.sort((a, b) => b.y - a.y || a.x - b.x);
+    const rows = [];
+    for (const it of items) { const r = rows.find(r => Math.abs(r.y - it.y) <= Math.max(2, it.h * 0.35)); r ? r.items.push(it) : rows.push({y: it.y, items: [it]}); }
+    rows.sort((a, b) => b.y - a.y);
+    for (const r of rows) {
+      r.items.sort((a, b) => a.x - b.x); let t = '', end = null;
+      for (const it of r.items) { if (end != null) t += it.x - end > it.h * 1.5 ? ' ; ' : (it.x - end > it.h * 0.15 ? ' ' : ''); t += it.s; end = it.x + it.w; }
+      lines.push(t.replace(/\s+/g, ' ').trim());
+    }
+  }
+  return lines;
+}
+const PDF_TIPO = /^(rua|r|avenida|av|alameda|al|travessa|trav|tv|estrada|estr|est|rodovia|rod|praça|praca|pç|pc|largo|lg|viela|via|servidão|servidao|passagem|acesso|marginal)\.?$/i;
+const PDF_TRACK = /\b(BR\d{9,}[A-Z]{0,2}|SPX[A-Z]{0,4}\d{6,}|[A-Z]{2}\d{9}[A-Z]{2}|MLB?\d{8,}|\d{12,})\b/;
+const PDF_MS = new Map(); let PDF_TOK = null;
+const pdfTok = () => PDF_TOK ||= new Set((ruasIdx() || []).flatMap(r => r.core.split(' ')));
+function pdfFindAddr(text) { // rua + número numa linha do PDF (a rua precisa existir em São Carlos ou começar com Rua/Av/...)
+  const w = text.replace(/\s*;\s*/g, ' , ').replace(/\b\d{5}-\d{3}\b/g, ' CEP ').split(/\s+/).filter(Boolean);
+  let loose = null;
+  for (let j = 1; j < w.length; j++) {
+    const m = w[j].match(/^(?:n[º°o]\.?)?(\d{1,5})[a-z]?[,.;:]?$/i); if (!m || +m[1] === 0) continue;
+    let k = j - 1; while (k >= 0 && /^(,|n[º°o]?\.?|numero|número|nº)$/i.test(w[k])) k--;
+    if (k < 0) continue;
+    for (let i = Math.max(0, k - 8); i <= k; i++) {
+      const words = w.slice(i, k + 1).map(x => x.replace(/[,;:]+$/, '')).filter(Boolean);
+      if (!words.length || words.some(x => x === ',' || x === 'CEP')) continue;
+      const cand = words.join(' '), tipo = PDF_TIPO.test(words[0]);
+      if (!tipo && words.length < 2) continue;
+      if (!tipo) { const core = skey(cand).core.split(' '); if (!core[0] || !core.every(x => pdfTok().has(x))) continue; } // sem Rua/Av na frente: todas as palavras precisam existir em nomes de rua (nome de cliente não passa)
+      if (!PDF_MS.has(cand)) PDF_MS.set(cand, matchStreet(cand)); // o mesmo trecho aparece em várias linhas: procura uma vez só
+      const rua = PDF_MS.get(cand);
+      if (rua) return {street: rua, number: m[1], known: true};
+      if (tipo && words.length >= 2 && !loose) loose = {street: cand, number: m[1], known: false};
+    }
+  }
+  return loose; // começa com Rua/Av, mas não está no mapa embutido: a busca pela internet tenta achar
+}
+function pdfQty(text) { // "2 volumes", "Qtd: 3" (mas "Vol 1/2" é um pacote por linha)
+  const m = text.match(/(?:qtd|quant(?:idade)?|(?:volumes|pacotes|itens)\s*[:=])\.?\s*[:=]?\s*(\d{1,2})(?!\s*\/)\b/i) || text.match(/(?<![\/\d])(\d{1,2})\s*(?:volumes|pacotes|pcts|itens)\b/i);
+  return m ? Math.max(1, Math.min(20, +m[1])) : 1;
+}
+function parseRouteText(lines) { // → {casas: [{raw, pk, known, linhas}], pacotes, ignoradas}
+  PDF_MS.clear();
+  const casas = new Map(), seen = new Set(); let pacotes = 0, ignoradas = 0, ctx = null; // ctx: código/quantidade do cabeçalho do bloco (linha acima do endereço)
+  for (let i = 0; i < lines.length; i++) {
+    let t = lines[i], a = pdfFindAddr(t);
+    if (!a && i + 1 < lines.length && /\b(rua|r\.|av\.?|avenida|alameda|travessa|estrada|rodovia|praça)\s/i.test(t)) { // endereço quebrado em duas linhas
+      const t2 = t + ' ' + lines[i + 1], a2 = pdfFindAddr(t2); if (a2) { a = a2; t = t2; i++; }
+    }
+    if (!a) {
+      const tr0 = t.match(PDF_TRACK)?.[1]; if (tr0) ctx = {tr: tr0, q: pdfQty(t), i};
+      if (/(^|[\s;])(rua|r\.|av\.?|avenida|alameda|travessa|estrada|rodovia)\s/i.test(t)) ignoradas++; // parecia endereço, mas sem número/rua
+      continue;
+    }
+    if (ctx && i - ctx.i > 5) ctx = null;
+    const tr = t.match(PDF_TRACK)?.[1] || ctx?.tr; if (tr) { if (seen.has(tr)) { ctx = null; continue; } seen.add(tr); } // mesmo pacote listado duas vezes
+    const raw = `${a.street}, ${a.number}`, key = houseKey(raw), q0 = pdfQty(t), q = q0 > 1 ? q0 : (ctx?.q || 1); ctx = null;
+    const c = casas.get(key) || {raw, key, pk: 0, known: a.known, linhas: 0};
+    c.pk += q; c.linhas++; casas.set(key, c); pacotes += q;
+  }
+  return {casas: [...casas.values()], pacotes, ignoradas};
+}
+let pdfLido = null;
+async function pdfIn(file) {
+  toast('Lendo o PDF…', 2500);
+  let lines;
+  try { lines = await pdfText(file); }
+  catch (e) { return toast(/password/i.test(e?.name + e?.message) ? 'Esse PDF tem senha: não dá para ler' : 'Não consegui abrir esse PDF', 4000); }
+  if (!lines.join('').trim()) return toast('Esse PDF é só imagem (foto/escaneado): não tem texto para ler', 5000);
+  const r = parseRouteText(lines); pdfLido = r;
+  if (!r.casas.length) return toast('Não achei endereços nesse PDF. Me mande ele para eu ensinar o app a ler esse modelo.', 5000);
+  const ja = new Set(S.stops.map(s => s.key)), multi = r.casas.filter(c => c.pk > 1).sort((a, b) => b.pk - a.pk), repet = r.casas.filter(c => ja.has(c.key)).length;
+  const fora = r.casas.filter(c => !c.known).length;
+  $('#sheet').innerHTML = `<h3>Rota do PDF</h3>
+    <p style="margin:4px 0 0;font-size:17px"><b>${r.pacotes} pacotes</b> em <b>${r.casas.length} casas</b></p>
+    <p class="hint" style="margin:4px 0 0">${multi.length ? `<b style="color:var(--pktx)">${multi.length} casa(s) com mais de um pacote</b>` : 'Nenhuma casa com mais de um pacote'}${repet ? ` · ${repet} já estão nas suas paradas (os pacotes somam)` : ''}${fora ? ` · ${fora} rua(s) fora do mapa embutido (busca pela internet)` : ''}${r.ignoradas ? ` · ${r.ignoradas} linha(s) sem endereço ignoradas` : ''}</p>
+    ${multi.length ? `<div style="margin-top:8px;max-height:30vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 10px">${multi.map(c => `<div class="row" style="padding:5px 0;border-bottom:1px solid var(--line)"><span style="min-width:0">${esc(c.raw)}</span><b style="color:var(--pktx);flex:0 0 auto">${c.pk} pct</b></div>`).join('')}</div>` : ''}
+    <details style="margin-top:8px"><summary>Ver todas as casas</summary><div style="max-height:30vh;overflow:auto;font-size:13px">${r.casas.map(c => `<div>${esc(c.raw)} · ${c.pk} pct${c.known ? '' : ' <i>(fora do mapa)</i>'}</div>`).join('')}</div></details>
+    <button class="btn primary block" style="margin-top:12px;min-height:52px" data-act="pdf-ok">Importar e montar a rota</button>
+    <button class="btn block" style="margin-top:8px" data-act="sheet-close">Cancelar</button>`;
+  showSheet();
+}
+async function pdfImport() {
+  const r = pdfLido; if (!r) return; pdfLido = null; closeSheet();
+  let nn = 0, mm = 0;
+  for (const c of r.casas) { const x = addAddress(c.raw, c.pk, curPlat); x === 'merged' ? mm++ : x && nn++; }
+  saveNow(); renderAll(); showTab('stops');
+  toast(`${nn} casas novas${mm ? `, ${mm} somadas em casas que já estavam` : ''}. Localizando e otimizando…`, 3500);
+  await optimize();
+}
 function addAddress(raw, qty, platform) {
   raw = String(raw || '').trim().replace(/,\s*$/, '');
   if (!norm(raw)) return null;
@@ -667,7 +769,12 @@ function nearCenter(name) { // distância (m) do trecho/casa conhecida mais pert
   if (m === Infinity) m = 5000;
   nearCache.set(name, m); return m;
 }
+const MS_MEMO = new Map();
 function matchStreet(text) { // acha a rua no mapa embutido: abreviação e erro de digitação sim, palavra a mais/menos não
+  if (MS_MEMO.has(text)) return MS_MEMO.get(text);
+  const r = matchStreet0(text); if (MS_MEMO.size > 20000) MS_MEMO.clear(); if (ruasIdx()) MS_MEMO.set(text, r); return r;
+}
+function matchStreet0(text) {
   const R = ruasIdx(); if (!R || !text) return null;
   const q = skey(text); if (!q.core) return null;
   const qt = q.core.split(' ');
@@ -2490,6 +2597,8 @@ document.addEventListener('click', async e => {
     case 'backup-copy': backupCopy(); break;
     case 'update-app': saveNow(); location.reload(); break;
     case 'backup-in': $('#backupFile').click(); break;
+    case 'pdf-in': $('#pdfFile').click(); break;
+    case 'pdf-ok': pdfImport(); break;
     case 'nav-start': closeSheet(); navStart(id); break;
     case 'nav-stop': navStop(); break;
     case 'nav-ctm': navCtm(); break;
@@ -2528,6 +2637,7 @@ Object.entries(RANGES).forEach(([id, [lo, hi, label]]) => $('#' + id).addEventLi
   S.settings[id] = v; saveNow(); renderCost(); renderHeader(); toast(`${label}: ${show(v)} `, 1500);
 }));
 $('#searchQ').addEventListener('input', e => renderSearch(e.target.value));
+$('#pdfFile').addEventListener('change', e => { const f = e.target.files?.[0]; if (f) pdfIn(f); e.target.value = ''; });
 $('#backupFile').addEventListener('change', e => { const f = e.target.files?.[0]; if (f) backupIn(f); e.target.value = ''; });
 $('#regions').addEventListener('change', e => { S.settings.regions = e.target.value; save(); toast('Otimize de novo para aplicar'); });
 $('#roundTrip').addEventListener('change', e => { S.settings.roundTrip = e.target.checked; save(); });
